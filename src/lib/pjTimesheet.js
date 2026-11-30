@@ -46,7 +46,7 @@ export function getPjTimesheetSnapshot(records, downloadedAt, currentContract) {
         saida: clock,
         saida_data: date,
       });
-      rows.set(record, { hours: formatMinutesAsHours(minutes), status: 'Em andamento*', hideExit: true });
+      rows.set(record, { hours: formatMinutesAsHours(minutes), status: 'Em andamento', hideExit: true });
       provisionalMinutes = minutes;
     } else {
       rows.set(record, { hours: '—', status: 'Incompleto', hideExit: exit > cutoff });
@@ -54,14 +54,4 @@ export function getPjTimesheetSnapshot(records, downloadedAt, currentContract) {
   }
 
   return { rows, closedMinutes, provisionalMinutes };
-}
-
-export function pjPdfHoursDetails(snapshot) {
-  const { closedMinutes, provisionalMinutes } = snapshot;
-  return [
-    `Total de horas PJ até a emissão: ${formatMinutesAsHours(closedMinutes + (provisionalMinutes ?? 0))}`,
-    ...(provisionalMinutes !== null ? [
-      `*Inclui ${formatMinutesAsHours(provisionalMinutes)} provisórias da jornada em andamento, sujeitas à marcação de saída.`,
-    ] : []),
-  ];
 }

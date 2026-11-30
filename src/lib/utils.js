@@ -302,20 +302,25 @@ function elapsedClockMilliseconds(startDate, startTime, endDate, endTime) {
   return start == null || end == null ? 0 : Math.max(0, end - start);
 }
 
-const PJ_RECORDED_LUNCH_START_DATE = '2026-11-29';
+export const PJ_LUNCH_STATUS_LABELS = {
+  pendente: 'Almoço: aguardando aprovação',
+  aprovada: 'Desconto de almoço dispensado',
+  recusada: 'Pedido de dispensa recusado',
+};
 
-// Jornadas PJ encerradas a partir desta data descontam apenas o intervalo registrado.
+// Horas PJ com intervalo mínimo de 1h quando a jornada passa de 6h.
 export function getElapsedWorkMinutes(record) {
   if (!record?.entrada || !record?.saida) return 0;
   const endDate = record.saida_data || record.data;
   const duration = elapsedClockMilliseconds(record.data, record.entrada, endDate, record.saida);
+  const hour = 3600000;
   let recordedBreak = 0;
   if (record.saida_almoco && record.retorno_almoco) {
     const { lunchDate, returnDate } = getRecordedLunchDates(record);
     recordedBreak = elapsedClockMilliseconds(lunchDate, record.saida_almoco, returnDate, record.retorno_almoco);
   }
-  const usesLegacyDeduction = endDate < PJ_RECORDED_LUNCH_START_DATE && duration > 6 * 3600000;
-  const breakDuration = usesLegacyDeduction ? Math.max(recordedBreak, 3600000) : recordedBreak;
+  const noLunchApproved = record.situacao_almoco_pj === 'aprovada' && !record.saida_almoco && !record.retorno_almoco;
+  const breakDuration = Math.max(recordedBreak, duration > 6 * hour && !noLunchApproved ? hour : 0);
   return Math.max(0, duration - breakDuration) / 60000;
 }
 

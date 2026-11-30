@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
-import { Avatar } from './ui';
+import { Avatar, Badge } from './ui';
 import InstallAppButton from './InstallAppButton';
 import LegalLinks from './LegalLinks';
 import { useToast } from '../contexts/ToastContext';
+import { supabase } from '../lib/supabase';
 
 const SupportIcon = <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/></svg>;
 
@@ -33,6 +34,7 @@ const adminNav = [
   { id: 'admin-dashboard', label: 'Painel Admin', icon: DashboardIcon, path: '/admin' },
   { id: 'admin-funcionarios', label: 'Funcionários', icon: UsersIcon, path: '/admin/funcionarios' },
   { id: 'admin-contratos-pj', label: 'Contratos PJ', icon: DocIcon, path: '/admin/contratos-pj' },
+  { id: 'admin-almoco-pj', label: 'Pedidos de almoço PJ', icon: ClockIcon, path: '/admin/almoco-pj' },
   { id: 'admin-calendario', label: 'Calendário de feriados', icon: CalendarIcon, path: '/admin/calendario' },
   { id: 'admin-auditoria', label: 'Auditoria', icon: ChartIcon, path: '/admin/auditoria' },
   { id: 'admin-suporte', label: 'Atendimentos', icon: SupportIcon, path: '/admin/suporte' },
@@ -42,7 +44,7 @@ const adminNav = [
 const adminAccountNav = employeeNav.filter(item => ['perfil', 'suporte'].includes(item.id));
 
 export default function Layout({ children, offlineProfile }) {
-  const { profile: liveProfile, isAdmin, isSupport, signOut } = useAuth();
+  const { profile: liveProfile, isAdmin, isSupport, signOut, online } = useAuth();
   const profile = offlineProfile ?? liveProfile;
   const toast = useToast();
   const [signingOut, setSigningOut] = useState(false);
@@ -50,11 +52,30 @@ export default function Layout({ children, offlineProfile }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [pendingLunchRequests, setPendingLunchRequests] = useState(0);
   const visibleEmployeeNav = employeeNav.filter(item =>
     (!offlineProfile || item.id === 'ponto')
     && (item.id !== 'atendimentos' || isSupport)
     && (profile?.tipo_contrato !== 'pj' || !['documentos', 'ferias'].includes(item.id)));
   const visibleAdminNav = adminNav.filter(item => item.id !== 'admin-suporte' || isSupport);
+
+  useEffect(() => {
+    if (!isAdmin || !online || offlineProfile) return;
+    const controller = new AbortController();
+    const refreshLunchRequests = async () => {
+      const { count, error } = await supabase.from('registros_ponto').select('id', { count: 'exact', head: true })
+        .eq('situacao_almoco_pj', 'pendente').abortSignal(controller.signal);
+      if (!error && !controller.signal.aborted) setPendingLunchRequests(count ?? 0);
+    };
+    void refreshLunchRequests();
+    window.addEventListener('focus', refreshLunchRequests);
+    const timer = setInterval(refreshLunchRequests, 60000);
+    return () => {
+      controller.abort();
+      window.removeEventListener('focus', refreshLunchRequests);
+      clearInterval(timer);
+    };
+  }, [isAdmin, offlineProfile, online, location.pathname]);
 
   const handleNav = (path) => {
     navigate(path);
@@ -130,6 +151,9 @@ export default function Layout({ children, offlineProfile }) {
                 >
                   <span className="nav-icon">{item.icon}</span>
                   {item.label}
+                  {item.id === 'admin-almoco-pj' && pendingLunchRequests > 0 && (
+                    <Badge variant="warning">{pendingLunchRequests} {pendingLunchRequests === 1 ? 'pendente' : 'pendentes'}</Badge>
+                  )}
                 </button>
               ))}
             </div>

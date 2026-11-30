@@ -136,7 +136,7 @@ test('computes PJ elapsed hours across midnight and subtracts a marked break', (
   assert.equal(calcElapsedDailyTotal({ ...record, retorno_almoco: '03:30:00' }), '6h 30min');
 });
 
-test('keeps the previous PJ meal deduction before November 29', () => {
+test('deducts a minimum hour when the PJ shift exceeds six hours', () => {
   const record = { data: '2026-10-15', entrada: '08:00:24' };
   assert.equal(calcElapsedDailyTotal({ ...record, saida: '14:00:24' }), '6h');
   assert.equal(calcElapsedDailyTotal({ ...record, saida: '14:01:24' }), '5h 1min');
@@ -158,13 +158,16 @@ test('configured turno 2 adds up to 44 credited hours from Monday through Saturd
   assert.ok(Math.abs(weeklyMinutes - 44 * 60) < 1);
 });
 
-test('PJ shifts ending from November 29 deduct only the recorded interval', () => {
+test('only an approved PJ request waives the minimum lunch deduction', () => {
   const overnight = { data: '2026-11-28', entrada: '15:40:00', saida: '00:46:00', saida_data: '2026-11-29' };
   const daytime = { data: '2026-11-29', entrada: '08:00:00', saida: '17:00:00' };
-  assert.equal(calcElapsedDailyTotal(overnight), '9h 6min');
-  assert.equal(calcElapsedDailyTotal(daytime), '9h');
-  assert.equal(calcElapsedDailyTotal({ ...daytime, saida_almoco: '12:00:00', retorno_almoco: '12:30:00' }), '8h 30min');
-  assert.equal(calcElapsedDailyTotal({ ...overnight, saida_almoco: '23:50:00', retorno_almoco: '00:20:00' }), '8h 36min');
+  assert.equal(calcElapsedDailyTotal(overnight), '8h 6min');
+  for (const status of [null, 'pendente', 'recusada']) {
+    assert.equal(calcElapsedDailyTotal({ ...daytime, situacao_almoco_pj: status }), '8h');
+  }
+  assert.equal(calcElapsedDailyTotal({ ...daytime, situacao_almoco_pj: 'aprovada' }), '9h');
+  assert.equal(calcElapsedDailyTotal({ ...daytime, saida_almoco: '12:00:00', retorno_almoco: '12:30:00', situacao_almoco_pj: 'aprovada' }), '8h');
+  assert.equal(calcElapsedDailyTotal({ ...overnight, saida_almoco: '23:50:00', retorno_almoco: '00:20:00' }), '8h 6min');
   assert.equal(calcElapsedDailyTotal({ ...overnight, data: '2026-11-27', saida_data: '2026-11-28' }), '8h 6min');
 });
 

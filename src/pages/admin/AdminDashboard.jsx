@@ -172,7 +172,7 @@ function PjAttendance({ employees, records, loading, periodStartMonth, periodMon
       <div className="section-heading">
         <div>
           <h3 id="pj-attendance-title">Jornada PJ</h3>
-          <p>Nas jornadas encerradas a partir de 29/11/2026, o cálculo desconta apenas o intervalo registrado.</p>
+          <p>Horas computadas com desconto de almoço nas jornadas acima de 6h.</p>
         </div>
       </div>
       {loading ? <p className="attendance-loading" role="status">Carregando indicadores PJ…</p>
@@ -271,7 +271,7 @@ export default function AdminDashboard() {
       }
       try {
         const [periodRecords, vacationsResult, holidaysResult, todayRows] = await Promise.all([
-          fetchAllRows(() => supabase.from('registros_ponto').select('id,funcionario_id,data,entrada,saida_almoco,retorno_almoco,saida,saida_data,turno_trabalhado,tipo_contrato').gte('data', periodStart).lte('data', periodEnd).order('data', { ascending: false }).order('funcionario_id')),
+          fetchAllRows(() => supabase.from('registros_ponto').select('id,funcionario_id,data,entrada,saida_almoco,retorno_almoco,saida,saida_data,turno_trabalhado,tipo_contrato,situacao_almoco_pj').gte('data', periodStart).lte('data', periodEnd).order('data', { ascending: false }).order('funcionario_id')),
           supabase.from('solicitacoes_ferias').select('funcionario_id,data_inicio,data_retorno,data_fim,status').eq('status', 'aprovada').lt('data_inicio', today).gte('data_retorno', periodStart),
           supabase.from('feriados').select('data').gte('data', periodStart).lte('data', periodEnd),
           fetchAllRows(() => supabase.from('registros_ponto').select('funcionario_id,tipo_contrato').eq('data', today).not('entrada', 'is', null).order('funcionario_id')),

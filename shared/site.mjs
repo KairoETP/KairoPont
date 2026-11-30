@@ -24,6 +24,7 @@ export const PAGE_METADATA = {
   '/admin': { title: 'Painel administrativo | KairoPont', description: 'Indicadores administrativos de frequência e jornada.' },
   '/admin/funcionarios': { title: 'Funcionários | KairoPont', description: 'Consulte cadastros e registros dos funcionários.' },
   '/admin/contratos-pj': { title: 'Contratos PJ | KairoPont', description: 'Gerencie contratos PJ e equipes por projeto.' },
+  '/admin/almoco-pj': { title: 'Pedidos de almoço PJ | KairoPont', description: 'Analise os pedidos de dispensa do desconto de almoço.' },
   '/admin/calendario': { title: 'Calendário | KairoPont', description: 'Gerencie os feriados do calendário da empresa.' },
   '/admin/auditoria': { title: 'Auditoria | KairoPont', description: 'Consulte o histórico de alterações administrativas.' },
   '/admin/suporte': { title: 'Atendimentos | KairoPont', description: 'Consulte e acompanhe chamados de suporte autorizados.' },

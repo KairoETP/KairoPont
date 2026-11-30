@@ -182,14 +182,17 @@ async function flushQueue(client, profile, key) {
     const timer = setTimeout(() => controller.abort(), 8000);
     let reply;
     try {
-      reply = await client.rpc('sincronizar_marcacao_ponto', {
+      const punch = {
         p_funcionario_id: profile.id,
         p_marcacao_id: event.id,
-        p_tipo: event.field,
         p_jornada_id: event.recordId,
         p_ocorrido_em: useDeviceTime ? event.at : null,
         p_localizacao: location,
-      }).abortSignal(controller.signal);
+      };
+      const request = event.pjLunchReason
+        ? client.rpc('sincronizar_saida_pj_sem_almoco', { ...punch, p_justificativa: event.pjLunchReason })
+        : client.rpc('sincronizar_marcacao_ponto', { ...punch, p_tipo: event.field });
+      reply = await request.abortSignal(controller.signal);
     } catch { reply = {}; }
     finally { clearTimeout(timer); }
 

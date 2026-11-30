@@ -1,3 +1,5 @@
+import { formatMinutesAsHours } from './utils.js';
+
 async function getBrandLogoData(fileName, brandName) {
   const logoUrl = new URL(
     `${import.meta.env.BASE_URL}assets/brand/web/${fileName}`,
@@ -54,6 +56,22 @@ export async function addKairoPdfHeader(pdf, { title, details = [] }) {
   details.forEach((detail, index) => pdf.text(detail, 14, 45 + (index * 6)));
 
   return 49 + (details.length * 6);
+}
+
+export function addPjHoursSummary(pdf, autoTable, startY, { closedMinutes, provisionalMinutes }) {
+  pdf.setFont('helvetica', 'bold').setFontSize(9).setTextColor(60);
+  pdf.text('Resumo de horas PJ', 14, startY + 2);
+  autoTable(pdf, {
+    startY: startY + 4,
+    head: [['Total de horas PJ até a emissão']],
+    body: [[formatMinutesAsHours(closedMinutes + (provisionalMinutes ?? 0))]],
+    theme: 'grid',
+    headStyles: { fillColor: [27, 94, 32], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8, halign: 'center' },
+    bodyStyles: { fontSize: 13, fontStyle: 'bold', halign: 'center' },
+    styles: { cellPadding: 2.5 },
+  });
+
+  return pdf.lastAutoTable.finalY + 5;
 }
 
 export function addPjSignatureFields(pdf, afterTableY) {

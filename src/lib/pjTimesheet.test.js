@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { jsPDF } from 'jspdf';
-import { addPjSignatureFields } from './pdfBranding.js';
-import { getPjTimesheetSnapshot, pjPdfHoursDetails } from './pjTimesheet.js';
+import { autoTable } from 'jspdf-autotable';
+import { addPjHoursSummary, addPjSignatureFields } from './pdfBranding.js';
+import { getPjTimesheetSnapshot } from './pjTimesheet.js';
 
 test('PJ report uses the São Paulo cutoff and deducts the existing break for closed shifts', () => {
   const closed = { data: '2026-11-15', entrada: '08:00:00', saida: '16:00:00', tipo_contrato: 'pj' };
@@ -13,11 +14,18 @@ test('PJ report uses the São Paulo cutoff and deducts the existing break for cl
   const snapshot = getPjTimesheetSnapshot([stale, clt, closed, ongoing, future], new Date('2026-11-16T15:30:00Z'), 'pj');
   assert.equal(snapshot.closedMinutes, 420);
   assert.equal(snapshot.provisionalMinutes, 210);
-  assert.equal(snapshot.rows.get(ongoing).status, 'Em andamento*');
+  assert.equal(snapshot.rows.get(ongoing).status, 'Em andamento');
   assert.equal(snapshot.rows.get(stale).status, 'Incompleto');
   assert.equal(snapshot.rows.get(future).hideExit, true);
   assert.equal(snapshot.rows.has(clt), false);
-  assert.match(pjPdfHoursDetails(snapshot)[0], /10h 30min/);
+
+  const pdf = new jsPDF({ orientation: 'landscape' });
+  const nextY = addPjHoursSummary(pdf, autoTable, 65, snapshot);
+  const summary = pdf.lastAutoTable;
+  assert.deepEqual(summary.head[0].cells[0].text, ['Total de horas PJ até a emissão']);
+  assert.deepEqual(summary.body[0].cells[0].text, ['10h 30min']);
+  assert.doesNotMatch(pdf.output(), /\*Inclui/);
+  assert.equal(nextY, summary.finalY + 5);
 });
 
 test('a recent PJ shift can cross midnight and old missing exits are not estimated', () => {

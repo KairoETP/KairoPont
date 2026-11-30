@@ -2128,6 +2128,13 @@ select.form-input {
 .punch-action-panel .btn-punch { margin-top: var(--space-2); }
 .punch-next-step { color: #344b39; }
 .punch-policy-note { max-width: 54ch; }
+.punch-lunch-request { width: min(100%, 36rem); }
+.punch-lunch-toggle { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; }
+.punch-lunch-request .form-group { margin: var(--space-3) 0 0; }
+.pj-lunch-status { margin-top: var(--space-1); color: var(--text-secondary); font-size: var(--font-xs); }
+.pj-lunch-queue { display: grid; gap: var(--space-4); }
+.pj-lunch-justification { margin: var(--space-3) 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pj-lunch-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .punch-record-card { max-width: none; width: 100%; margin: 0; padding: clamp(1rem, 2vw, 1.5rem); }
 .punch-record-card .card-header { align-items: center; }
 .punch-record-card .punch-timeline { gap: 0; padding: 0; }

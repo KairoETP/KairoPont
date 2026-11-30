@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
+import { getElapsedWorkMinutes } from '../../src/lib/utils.js';
 
 test('punch location is atomic, scoped to the employee and supports overnight shifts', async (t) => {
   const db = new PGlite();
@@ -45,6 +46,7 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
     await db.exec(await readFile(new URL('../migrations/20261030175016_admin_punch_change_observations.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../migrations/20261130162241_allow_optional_pj_lunch.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../migrations/20261130164027_preserve_lunch_on_punch_correction.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../migrations/20261130172650_pj_lunch_waivers.sql', import.meta.url), 'utf8'));
     for (const [id, role, active] of [[employee, 'employee', true], [other, 'employee', true], [admin, 'admin', true], [inactive, 'employee', false]]) {
       await db.query('INSERT INTO funcionarios(id,auth_id,ativo,role,tipo_contrato) VALUES($1,$1,$2,$3,$4)', [id, active, role, 'pj']);
     }
@@ -67,6 +69,20 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
       await db.query('SELECT sincronizar_marcacao_ponto($1,$2,$3,$4,$5,$6) AS result', [employee, id, field, shift, occurred, position])
     ).rows[0].result;
     const exitId = '20000000-0000-0000-0000-000000000002';
+    const employeeShift = async (contract = 'pj') => {
+      const { date } = (await db.query('SELECT (current_date - 8)::text AS date')).rows[0];
+      await db.query(`INSERT INTO registros_ponto (id,funcionario_id,data,entrada,created_at,tipo_contrato)
+        VALUES ($1,$2,$3,'08:00',now() - interval '8 days',$4)`, [captureId, employee, date, contract]);
+      return `${date}T17:00:00-03:00`;
+    };
+    const exitWithLunchRequest = async (occurred, reason, position = null) => (
+      await db.query('SELECT sincronizar_saida_pj_sem_almoco($1,$2,$3,$4,$5,$6) AS result',
+        [employee, exitId, captureId, occurred, position, reason])
+    ).rows[0].result;
+    const decideLunchRequest = (approve) => db.query('SELECT decidir_solicitacao_almoco_pj($1,$2)', [captureId, approve]);
+    const lunchRequestRecord = async () => (await db.query(
+      'SELECT to_jsonb(p) AS record FROM registros_ponto p WHERE p.id=$1', [captureId],
+    )).rows[0].record;
 
     await t.test('offline punches retain device time, close overnight shifts and safely replay with late coordinates', async () => {
       await as(employee, async () => {
@@ -251,6 +267,71 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
         assert.equal(saved.registro.entrada, '08:00:00');
         assert.equal(saved.registro.saida, '17:00:00');
         assert.equal(await readEditFlag(), previous ?? 'off');
+      });
+    });
+
+    await t.test('the PJ exit and lunch request sync together and only approval changes the total', async () => {
+      await as(employee, async () => {
+        await db.exec('RESET ROLE');
+        const occurred = await employeeShift();
+        await db.exec('SET LOCAL ROLE authenticated');
+        const reason = 'Fiquei no atendimento.';
+        const result = await exitWithLunchRequest(occurred, ` ${reason} `);
+        assert.equal(result.registro.saida, '17:00:00');
+        assert.equal(result.registro.situacao_almoco_pj, 'pendente');
+        assert.equal(getElapsedWorkMinutes(result.registro), 480);
+        assert.equal((await db.query('SELECT justificativa FROM solicitacoes_almoco_pj')).rows.length, 0);
+
+        const replay = await exitWithLunchRequest(occurred, reason, location);
+        assert.equal(replay.registro.situacao_almoco_pj, 'pendente');
+        assert.equal(replay.registro.saida_localizacao.status, 'captured');
+        await db.exec('SAVEPOINT employee_review');
+        await assert.rejects(decideLunchRequest(true), /restrita a administradores/);
+        await db.exec('ROLLBACK TO employee_review');
+
+        await db.query("SELECT set_config('request.jwt.claim.sub',$1,true)", [admin]);
+        assert.deepEqual((await db.query('SELECT justificativa FROM solicitacoes_almoco_pj')).rows, [{ justificativa: reason }]);
+        await decideLunchRequest(true);
+        await decideLunchRequest(true);
+        const approved = await lunchRequestRecord();
+        assert.equal(approved.situacao_almoco_pj, 'aprovada');
+        assert.equal(approved.saida, result.registro.saida);
+        assert.equal(getElapsedWorkMinutes(approved), 540);
+        await db.exec('SAVEPOINT second_decision');
+        await assert.rejects(decideLunchRequest(false), /já foi analisado/);
+        await db.exec('ROLLBACK TO second_decision');
+
+        await db.exec('RESET ROLE');
+        const { rows } = await db.query("SELECT admin_id FROM auditoria WHERE acao = 'decidir_solicitacao_almoco_pj'");
+        assert.deepEqual(rows, [{ admin_id: admin }]);
+      });
+    });
+
+    await t.test('blank reasons and CLT shifts are rejected and refusal keeps the discount', async () => {
+      await as(employee, async () => {
+        await db.exec('RESET ROLE');
+        const occurred = await employeeShift('clt');
+        await db.exec('SET LOCAL ROLE authenticated');
+        await db.exec('SAVEPOINT clt_request');
+        await assert.rejects(exitWithLunchRequest(occurred, 'Sem almoço.'), /jornada PJ aberta/);
+        await db.exec('ROLLBACK TO clt_request');
+        assert.equal((await records())[0].saida, null);
+      });
+
+      await as(employee, async () => {
+        await db.exec('RESET ROLE');
+        const occurred = await employeeShift();
+        await db.exec('SET LOCAL ROLE authenticated');
+        await db.exec('SAVEPOINT blank_reason');
+        await assert.rejects(exitWithLunchRequest(occurred, ' \n\t '), /Informe uma justificativa/);
+        await db.exec('ROLLBACK TO blank_reason');
+        assert.equal((await records())[0].saida, null);
+        await exitWithLunchRequest(occurred, 'Sem almoço.');
+        await db.query("SELECT set_config('request.jwt.claim.sub',$1,true)", [admin]);
+        await decideLunchRequest(false);
+        const refused = await lunchRequestRecord();
+        assert.equal(refused.situacao_almoco_pj, 'recusada');
+        assert.equal(getElapsedWorkMinutes(refused), 480);
       });
     });
 

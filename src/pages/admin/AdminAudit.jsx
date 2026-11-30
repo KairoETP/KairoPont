@@ -16,6 +16,7 @@ const actionLabels = {
   editar_registro_historico: 'Registro histórico de ponto corrigido',
   observacao_edicao_registro_ponto: 'Observação sobre o ajuste de ponto',
   ponto_offline_sincronizado: 'Ponto offline sincronizado',
+  decidir_solicitacao_almoco_pj: 'Pedido de almoço PJ analisado',
   responder_suporte: 'Chamado de suporte respondido',
   atualizar_status_suporte: 'Situação do chamado atualizada',
   alterar_acesso_suporte: 'Acesso ao suporte alterado',

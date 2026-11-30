@@ -6,11 +6,11 @@ import { fetchTimesheetReport, fetchTimesheetRows, supabase } from '../lib/supab
 import {
   formatTime, formatDate, formatPunchExitDate, calcDailyTotal, calcElapsedDailyTotal, getElapsedWorkMinutes, formatMinutesAsHours,
   getOvertimeMinutes, getPunchContract, getTodayInSP, getCurrentWeekRange, getCurrentMonthRange,
-  isValidDateRange,
+  isValidDateRange, PJ_LUNCH_STATUS_LABELS,
 } from '../lib/utils';
 import { Spinner, EmptyState, Badge, Tabs } from '../components/ui';
-import { addKairoPdfHeader, addPjSignatureFields } from '../lib/pdfBranding';
-import { getPjTimesheetSnapshot, pjPdfHoursDetails } from '../lib/pjTimesheet';
+import { addKairoPdfHeader, addPjHoursSummary, addPjSignatureFields } from '../lib/pdfBranding';
+import { getPjTimesheetSnapshot } from '../lib/pjTimesheet';
 import { downloadTimesheetXlsx } from '../lib/exportTimesheetXlsx';
 import { getLunchLabelForRecord, getRegisteredScheduleLabel, getShiftLabel, inferShiftForRecord, summarizeWorkedShifts } from '../lib/workShifts';
 
@@ -153,20 +153,19 @@ export default function HistoryPage() {
           `Vínculo no período: ${pdfMixed ? 'CLT e PJ' : hasPdfClt ? 'CLT' : 'PJ'}`,
           ...(hasPdfClt && profile.tipo_contrato === 'clt' && profile.escala_trabalho ? [`Horários habituais atuais: ${getRegisteredScheduleLabel(profile.escala_trabalho)}`] : []),
           ...(hasPdfClt ? ['Sábados: 4h previstas, sem intervalo fixo'] : []),
-          ...(hasPdfPj ? pjPdfHoursDetails(pjSnapshot) : []),
           `Período: ${formatDate(start + 'T00:00:00')} a ${formatDate(end + 'T00:00:00')}`,
           `Gerado em: ${downloadedAt.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })} (São Paulo)`,
         ],
       });
 
-      let tableStart = tableStartY;
+      let tableStart = hasPdfPj ? addPjHoursSummary(doc, autoTable, tableStartY, pjSnapshot) : tableStartY;
       if (hasPdfClt) {
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(9);
         doc.setTextColor(60, 60, 60);
-        doc.text(`Horários CLT registrados no período (${pdfCltRecords.length})`, 14, tableStartY + 2);
+        doc.text(`Horários CLT registrados no período (${pdfCltRecords.length})`, 14, tableStart + 2);
         autoTable(doc, {
-          startY: tableStartY + 4,
+          startY: tableStart + 4,
           head: [['06:00–15:00', '08:00–17:00', '14:00–22:52', 'Sem horário identificado']],
           body: [[shiftSummary.turno1, shiftSummary.turno2, shiftSummary.turno3, shiftSummary.unidentified].map((count) => `${count} dia${count === 1 ? '' : 's'}`)],
           theme: 'grid',
@@ -407,6 +406,7 @@ export default function HistoryPage() {
                       <Badge variant={r.saida ? 'success' : 'warning'}>
                         {r.saida ? 'Completo' : 'Incompleto'}
                       </Badge>
+                      {r.situacao_almoco_pj && <div className="pj-lunch-status">{PJ_LUNCH_STATUS_LABELS[r.situacao_almoco_pj]}</div>}
                     </td>
                   </tr>
                 ))}
@@ -448,6 +448,7 @@ export default function HistoryPage() {
                     <Badge variant={r.saida ? 'success' : 'warning'}>
                       {r.saida ? 'Completo' : 'Incompleto'}
                     </Badge>
+                    {r.situacao_almoco_pj && <div className="pj-lunch-status">{PJ_LUNCH_STATUS_LABELS[r.situacao_almoco_pj]}</div>}
                   </span>
                 </div>
               </div>

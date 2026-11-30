@@ -7,8 +7,8 @@ import LoadError from '../../components/LoadError';
 import { addIsoDays, calcDailyTotal, calcElapsedDailyTotal, getElapsedWorkMinutes, getCreditedDailyMinutes, getExpectedShiftMinutes, getOvertimeMinutes, getPunchContract, formatDate, formatDateTime, formatMinutesAsHours, formatPunchExitDate, formatTime, getTodayInSP, isValidDateRange } from '../../lib/utils';
 import { formatEmployeeDocument, isCnpjDocument, normalizeEmployeeDocument, validateEmployeeDocument } from '../../../supabase/functions/_shared/employee-document.mjs';
 import { Spinner, Badge, Avatar, ConfirmDialog } from '../../components/ui';
-import { addKairoPdfHeader, addPjSignatureFields } from '../../lib/pdfBranding';
-import { getPjTimesheetSnapshot, pjPdfHoursDetails } from '../../lib/pjTimesheet';
+import { addKairoPdfHeader, addPjHoursSummary, addPjSignatureFields } from '../../lib/pdfBranding';
+import { getPjTimesheetSnapshot } from '../../lib/pjTimesheet';
 import { downloadTimesheetXlsx } from '../../lib/exportTimesheetXlsx';
 import WorkScheduleCard from '../../components/WorkScheduleCard';
 import PjContracts from '../../components/PjContracts';
@@ -617,19 +617,18 @@ export default function AdminEmployees() {
           `Vínculo no período: ${pdfMixed ? 'CLT e PJ' : hasPdfClt ? 'CLT' : 'PJ'}`,
           ...(hasPdfClt && selectedEmp.escala_trabalho ? [`Horários habituais atuais: ${getRegisteredScheduleLabel(selectedEmp.escala_trabalho)}`] : []),
           ...(hasPdfClt ? ['Sábados: 4h previstas, sem intervalo fixo'] : []),
-          ...(hasPdfPj ? pjPdfHoursDetails(pjSnapshot) : []),
           `Período: ${formatDate(`${range.start}T12:00:00`)} a ${formatDate(`${range.end}T12:00:00`)}`,
           `Gerado em: ${downloadedAt.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })} (São Paulo)`,
         ],
       });
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(9);
-      pdf.setTextColor(60, 60, 60);
-      let reportStart = tableStartY;
+      let reportStart = hasPdfPj ? addPjHoursSummary(pdf, autoTable, tableStartY, pjSnapshot) : tableStartY;
       if (hasPdfClt) {
-        pdf.text(`Horários CLT registrados no período (${pdfCltRecords.length})`, 14, tableStartY + 2);
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(9);
+        pdf.setTextColor(60, 60, 60);
+        pdf.text(`Horários CLT registrados no período (${pdfCltRecords.length})`, 14, reportStart + 2);
         autoTable(pdf, {
-          startY: tableStartY + 4,
+          startY: reportStart + 4,
           head: [['06:00–15:00', '08:00–17:00', '14:00–22:52', 'Sem horário identificado']],
           body: [[shiftSummary.turno1, shiftSummary.turno2, shiftSummary.turno3, shiftSummary.unidentified].map((count) => `${count} dia${count === 1 ? '' : 's'}`)],
           theme: 'grid',

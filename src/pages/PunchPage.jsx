@@ -3,7 +3,7 @@ import { useAuth } from '../contexts/AuthContext';
 import LoadError from '../components/LoadError';
 import { useToast } from '../contexts/ToastContext';
 import { supabase } from '../lib/supabase';
-import { addIsoDays, formatTime, getPunchContract, getTodayInSP } from '../lib/utils';
+import { addIsoDays, formatTime, getPunchContract, getTodayInSP, PJ_LUNCH_STATUS_LABELS } from '../lib/utils';
 import { Spinner, Badge } from '../components/ui';
 import { getAssignedShiftId, getFixedLunchLabel, getShiftLabel } from '../lib/workShifts';
 import { capturePunchLocation, PUNCH_LOCATION_TIMEOUT_MS } from '../lib/punchLocation';
@@ -46,6 +46,7 @@ export default function PunchPage() {
   const [punching, setPunching] = useState(false);
   const [currentTime, setCurrentTime] = useState(new Date());
   const [cooldown, setCooldown] = useState(false);
+  const [lunchRequest, setLunchRequest] = useState(null);
   const punchInFlight = useRef(false);
   const latestFetch = useRef(0);
   const todayDate = getTodayInSP(currentTime);
@@ -165,6 +166,13 @@ export default function PunchPage() {
 
   const nextStepIndex = getNextStep();
   const isComplete = Boolean(todayRecord?.saida);
+  const lunchStatus = todayRecord?.situacao_almoco_pj;
+  const showLunchRequest = isPjShift && Boolean(todayRecord?.entrada) && !isComplete
+    && !todayRecord.saida_almoco && !todayRecord.retorno_almoco && !lunchStatus;
+  const lunchDraft = showLunchRequest && lunchRequest?.recordId === todayRecord.id ? lunchRequest : null;
+  const lunchReason = lunchDraft?.reason.trim();
+  const lunchRequestQueued = isComplete && !lunchStatus && state?.events.some((event) =>
+    event.recordId === todayRecord.id && event.pjLunchReason && !event.serverSaved && !event.error);
   const intershiftRest = getIntershiftRestWarning(
     recentRecords, todayRecord?.data ?? todayDate, todayRecord?.entrada, currentTime,
   );
@@ -178,6 +186,7 @@ export default function PunchPage() {
 
   const handlePunch = async (fieldOverride = null) => {
     if (!account || !state || !profile.ativo || isComplete || punchInFlight.current || punching || cooldown || waitingForLunchReturn) return;
+    if (lunchDraft && !lunchReason) return;
     punchInFlight.current = true;
 
     // Prevenção de clique duplo
@@ -200,6 +209,7 @@ export default function PunchPage() {
         recordId: step.field === 'entrada' ? id : todayRecord.id,
         offline: offlineMode || !navigator.onLine,
         locationDeadline: collectLocation ? at.getTime() + PUNCH_LOCATION_TIMEOUT_MS : null,
+        ...(step.field === 'saida' && lunchReason && { pjLunchReason: lunchReason }),
       }, profile);
       if (collectLocation) {
         const storeLocation = (location, locationDone) => {
@@ -296,10 +306,33 @@ export default function PunchPage() {
         )}
         {punching && <p className="punch-action-intro" role="status">Registrando ponto…</p>}
         {!isComplete && <p className="punch-policy-note">A entrada e a saída enviam a localização à administração quando ela está disponível.</p>}
+        {showLunchRequest && (
+          <div className="card punch-lunch-request">
+            <label className="punch-lunch-toggle">
+              <input type="checkbox" checked={Boolean(lunchDraft)} disabled={punching}
+                onChange={(event) => setLunchRequest(event.target.checked ? { recordId: todayRecord.id, reason: '' } : null)} />
+              Não almocei
+            </label>
+            {lunchDraft && (
+              <div className="form-group">
+                <label htmlFor="pj-lunch-reason">Por que você não almoçou?</label>
+                <textarea id="pj-lunch-reason" className="form-input" rows={3} maxLength={1000}
+                  required value={lunchDraft.reason} disabled={punching} aria-describedby="pj-lunch-help"
+                  onChange={(event) => setLunchRequest({ recordId: todayRecord.id, reason: event.target.value })} />
+                <p id="pj-lunch-help" className="punch-policy-note">A justificativa será enviada ao registrar a saída. O desconto só é retirado após a aprovação da administração.</p>
+              </div>
+            )}
+          </div>
+        )}
+        {(lunchStatus || lunchRequestQueued) && (
+          <p className="punch-policy-note" role="status">
+            {lunchRequestQueued ? 'O pedido de dispensa será enviado junto com a saída.' : PJ_LUNCH_STATUS_LABELS[lunchStatus]}
+          </p>
+        )}
         <button
           className="btn-punch"
           onClick={() => handlePunch()}
-          disabled={isComplete || punching || cooldown || waitingForLunchReturn || !profile?.ativo}
+          disabled={isComplete || punching || cooldown || waitingForLunchReturn || !profile?.ativo || Boolean(lunchDraft && !lunchReason)}
         >
           {punching ? (
             <Spinner />
@@ -321,7 +354,7 @@ export default function PunchPage() {
           )}
         </button>
 
-        {canStartLunch && (
+        {canStartLunch && !lunchDraft && (
           <button
             type="button"
             className="btn btn-secondary"
