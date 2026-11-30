@@ -44,6 +44,7 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
     await db.exec(adminEdit.slice(adminEdit.indexOf('CREATE OR REPLACE FUNCTION public.admin_edit_punch_record(')));
     await db.exec(await readFile(new URL('../migrations/20261030175016_admin_punch_change_observations.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../migrations/20261130162241_allow_optional_pj_lunch.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../migrations/20261130164027_preserve_lunch_on_punch_correction.sql', import.meta.url), 'utf8'));
     for (const [id, role, active] of [[employee, 'employee', true], [other, 'employee', true], [admin, 'admin', true], [inactive, 'employee', false]]) {
       await db.query('INSERT INTO funcionarios(id,auth_id,ativo,role,tipo_contrato) VALUES($1,$1,$2,$3,$4)', [id, active, role, 'pj']);
     }
@@ -147,6 +148,68 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
         assert.equal((await records())[0].retorno_almoco, '00:20:00');
         await db.query(`SELECT admin_edit_punch_record($1,'22:00',NULL,NULL,'07:00','2026-11-30','Jornada sem intervalo')`, [id]);
         assert.equal((await records())[0].saida_almoco, null);
+      });
+    });
+
+    const editBoundaries = (changes) => db.query('SELECT admin_edit_punch_boundaries($1,$2,$3)', [
+      captureId, changes, 'Horários conferidos pela administração',
+    ]);
+
+    await t.test('boundary updates preserve precise meal punches and the other boundary', async () => {
+      await as(admin, async () => {
+        await db.exec('RESET ROLE');
+        await db.query(`INSERT INTO registros_ponto
+          (id,funcionario_id,data,entrada,saida_almoco,retorno_almoco,saida,saida_data,turno_trabalhado,tipo_contrato)
+          VALUES ($1,$2,'2026-11-30','08:00:17.345678','12:00:44.123456','13:00:59.123456','17:00:13.456789','2026-11-30','turno2','clt')`,
+          [captureId, employee]);
+        await db.exec('SET LOCAL ROLE authenticated');
+        await editBoundaries({ entrada: '08:10' });
+        const [record] = await records();
+        assert.equal(record.entrada, '08:10:00');
+        assert.equal(record.saida, '17:00:13.456789');
+        assert.equal(record.saida_almoco, '12:00:44.123456');
+        assert.equal(record.retorno_almoco, '13:00:59.123456');
+        assert.equal(record.turno_trabalhado, 'turno2');
+        await db.exec('RESET ROLE');
+        const audit = (await db.query('SELECT acao, detalhes FROM auditoria')).rows[0];
+        assert.equal(audit.acao, 'editar_registro_ponto');
+        assert.equal(audit.detalhes.antes.entrada, '08:00:17.345678');
+        assert.equal(audit.detalhes.depois.entrada, '08:10:00');
+      });
+    });
+
+    await t.test('historical CLT boundaries can be corrected without adding lunch punches', async () => {
+      await as(admin, async () => {
+        await db.exec('RESET ROLE');
+        await db.query(`INSERT INTO registros_ponto (id,funcionario_id,data,entrada,saida,turno_trabalhado,tipo_contrato,created_at)
+          VALUES ($1,$2,'2026-11-23','08:00','17:00','turno2','clt',now() - interval '7 days')`, [captureId, employee]);
+        await db.exec('SET LOCAL ROLE authenticated');
+        await editBoundaries({ entrada: '08:05', saida: '17:05' });
+        const [record] = await records();
+        assert.equal(record.entrada, '08:05:00');
+        assert.equal(record.saida, '17:05:00');
+        assert.equal(record.saida_almoco, null);
+        assert.equal(record.retorno_almoco, null);
+        assert.equal(record.saida_data, null);
+        await db.exec('RESET ROLE');
+        const audit = (await db.query('SELECT acao, detalhes FROM auditoria')).rows[0];
+        assert.equal(audit.acao, 'editar_registro_historico');
+        assert.ok(audit.detalhes.observacao);
+      });
+    });
+
+    await t.test('boundary corrections require an administrator and must respect recorded meal times', async () => {
+      await as(employee, () => assert.rejects(editBoundaries({ saida: '17:15' }), /restrita a administradores/));
+      await as(admin, async () => {
+        await db.exec('RESET ROLE');
+        await db.query(`INSERT INTO registros_ponto (id,funcionario_id,data,entrada,saida_almoco,retorno_almoco,saida,saida_data,tipo_contrato)
+          VALUES ($1,$2,'2026-11-28','22:00','00:30','01:00','07:00','2026-11-29','pj')`, [captureId, employee]);
+        await db.exec('SET LOCAL ROLE authenticated');
+        await editBoundaries({ saida: '06:45' });
+        const [record] = await records();
+        assert.equal(record.saida, '06:45:00');
+        assert.equal(record.retorno_almoco, '01:00:00');
+        await assert.rejects(editBoundaries({ saida: '00:50' }), /depois das marcações de almoço/);
       });
     });
 

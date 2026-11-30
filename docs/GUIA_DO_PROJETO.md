@@ -191,7 +191,7 @@ A jornada esperada nos dias úteis é de 8h; aos sábados é de 4h, sem interval
 
 O indicador de atrasos pode ser desligado para um perfil CLT com rotina variável. Nesse caso, os registros desse funcionário não entram nem no total geral nem no gráfico individual de atrasos. Faltas, horas extras e marcações permanecem inalteradas.
 
-Na ficha do funcionário, administradores podem corrigir registros recentes dentro da janela de 96 horas e informam uma observação obrigatória, registrada na auditoria junto dos valores anteriores e novos. Para correções ou inclusões históricas, a tela exige motivo e grava os dados auditados pelo fluxo específico; a trava normal de 96 horas permanece ativa fora desse fluxo.
+Na ficha do funcionário, **Corrigir horários** abre o formulário e posiciona o cursor na entrada. Para editar a pausa, abra **Editar intervalo de almoço**. Administradores podem corrigir registros recentes dentro da janela de 96 horas e informam uma observação obrigatória, registrada na auditoria junto dos valores anteriores e novos. Para correções ou inclusões históricas, a tela exige motivo e grava os dados auditados pelo fluxo específico; a trava normal de 96 horas permanece ativa fora desse fluxo.
 
 A migração também corrigiu o fuso de criação dos registros já existentes e mudou o padrão futuro para `now()`, para que a janela de 96 horas seja precisa no banco configurado em UTC.
 

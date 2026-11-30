@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { fetchAllRows, fetchTimesheetReport, fetchTimesheetRows, supabase } from '../../lib/supabase';
 import { useToast } from '../../contexts/ToastContext';
@@ -35,6 +35,21 @@ function canEditPunch(record) {
 
 function timeInputValue(value) {
   return value ? String(value).slice(0, 5) : '';
+}
+
+function punchFormValues(record = {}) {
+  return {
+    entrada: timeInputValue(record.entrada),
+    saida_almoco: timeInputValue(record.saida_almoco),
+    retorno_almoco: timeInputValue(record.retorno_almoco),
+    saida: timeInputValue(record.saida),
+    saida_data: record.saida ? (record.saida_data || record.data) : '',
+  };
+}
+
+function focusPunchForm(form) {
+  form?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  form?.querySelector('input[name="entrada"]')?.focus({ preventScroll: true });
 }
 
 function getRange(filter, selectedDay, customStart, customEnd, referenceDate) {
@@ -115,7 +130,8 @@ export default function AdminEmployees() {
   const [punchEditReason, setPunchEditReason] = useState('');
   const [punchToDelete, setPunchToDelete] = useState(null);
   const [deletingPunch, setDeletingPunch] = useState(false);
-  const [punchEditForm, setPunchEditForm] = useState({ entrada: '', saida_almoco: '', retorno_almoco: '', saida: '', saida_data: '' });
+  const [punchEditForm, setPunchEditForm] = useState(() => punchFormValues());
+  const punchFormRef = useRef(null);
   const [savingPunch, setSavingPunch] = useState(false);
   const [documents, setDocuments] = useState([]);
   const [vacationPeriods, setVacationPeriods] = useState([]);
@@ -360,25 +376,27 @@ export default function AdminEmployees() {
   const hasValidRange = isValidDateRange(range.start, range.end);
   const editingRecord = records.find((record) => record.id === editingPunchId);
 
+  useEffect(() => {
+    if (editingPunchId) focusPunchForm(punchFormRef.current);
+  }, [editingPunchId]);
+
   const startHistoricalPunch = () => {
     setEditingPunchId(null);
     setCreatingPunch(true);
     setPunchCreateDate(range.start === range.end ? range.start : '');
     setPunchEditReason('');
-    setPunchEditForm({ entrada: '', saida_almoco: '', retorno_almoco: '', saida: '', saida_data: '' });
+    setPunchEditForm(punchFormValues());
   };
 
   const startPunchEdit = (record) => {
+    if (editingPunchId === record.id) {
+      focusPunchForm(punchFormRef.current);
+      return;
+    }
     setCreatingPunch(false);
     setEditingPunchId(record.id);
     setPunchEditReason('');
-    setPunchEditForm({
-      entrada: timeInputValue(record.entrada),
-      saida_almoco: timeInputValue(record.saida_almoco),
-      retorno_almoco: timeInputValue(record.retorno_almoco),
-      saida: timeInputValue(record.saida),
-      saida_data: record.saida ? (record.saida_data || record.data) : '',
-    });
+    setPunchEditForm(punchFormValues(record));
   };
 
   const savePunchEdit = async (event) => {
@@ -388,18 +406,39 @@ export default function AdminEmployees() {
       toast.warning('Informe uma data válida para o registro.');
       return;
     }
+    const original = editingRecord ? punchFormValues(editingRecord) : null;
+    const changes = original ? Object.fromEntries(
+      Object.entries(punchEditForm)
+        .filter(([field, value]) => value !== original[field])
+        .map(([field, value]) => [field, value || null]),
+    ) : null;
+    if (changes && Object.keys(changes).length === 0) {
+      toast.warning('Altere pelo menos um horário para salvar.');
+      return;
+    }
+    const editsLunch = changes && (Object.hasOwn(changes, 'saida_almoco') || Object.hasOwn(changes, 'retorno_almoco'));
+    const savedTime = (field) => changes && !Object.hasOwn(changes, field)
+      ? editingRecord[field] : punchEditForm[field] || null;
+
     setSavingPunch(true);
     try {
       const historical = creatingPunch || !canEditPunch(editingRecord);
-      if (historical) {
+      if (changes && !editsLunch) {
+        const { error } = await supabase.rpc('admin_edit_punch_boundaries', {
+          p_record_id: editingPunchId,
+          p_changes: changes,
+          p_observacao: punchEditReason,
+        });
+        if (error) throw error;
+      } else if (historical) {
         const { error } = await supabase.rpc('admin_apply_historical_punch', {
           p_record_id: creatingPunch ? null : editingPunchId,
           p_funcionario_id: selectedEmp.id,
           p_data: creatingPunch ? punchCreateDate : editingRecord.data,
-          p_entrada: punchEditForm.entrada || null,
-          p_saida_almoco: punchEditForm.saida_almoco || null,
-          p_retorno_almoco: punchEditForm.retorno_almoco || null,
-          p_saida: punchEditForm.saida || null,
+          p_entrada: savedTime('entrada'),
+          p_saida_almoco: savedTime('saida_almoco'),
+          p_retorno_almoco: savedTime('retorno_almoco'),
+          p_saida: savedTime('saida'),
           p_saida_data: punchEditForm.saida ? (punchEditForm.saida_data || null) : null,
           p_motivo: punchEditReason,
         });
@@ -407,10 +446,10 @@ export default function AdminEmployees() {
       } else {
         const { error } = await supabase.rpc('admin_edit_punch_record', {
           p_record_id: editingPunchId,
-          p_entrada: punchEditForm.entrada || null,
-          p_saida_almoco: punchEditForm.saida_almoco || null,
-          p_retorno_almoco: punchEditForm.retorno_almoco || null,
-          p_saida: punchEditForm.saida || null,
+          p_entrada: savedTime('entrada'),
+          p_saida_almoco: savedTime('saida_almoco'),
+          p_retorno_almoco: savedTime('retorno_almoco'),
+          p_saida: savedTime('saida'),
           p_saida_data: punchEditForm.saida ? (punchEditForm.saida_data || null) : null,
           p_observacao: punchEditReason,
         });
@@ -804,20 +843,33 @@ export default function AdminEmployees() {
             {detailLoading ? <div className="flex flex-center" style={{ minHeight: '160px' }}><Spinner /></div> : (
               <>
                 {hasValidRange && <button className="btn btn-secondary btn-sm employee-add-historical" disabled={savingPunch} onClick={startHistoricalPunch}>Adicionar registro histórico</button>}
-                {(editingRecord || (creatingPunch && hasValidRange)) && <form className="employee-punch-edit-form" onSubmit={savePunchEdit}>
+                {(editingRecord || (creatingPunch && hasValidRange)) && <form key={editingPunchId ?? 'new'} ref={punchFormRef} className="employee-punch-edit-form" onSubmit={savePunchEdit}>
                   {(() => {
                     const recordDate = creatingPunch ? punchCreateDate : editingRecord.data;
                     const needsReason = creatingPunch || !canEditPunch(editingRecord);
+                    const lunchFields = (
+                      <div className="employee-punch-edit-fields">
+                        <label className="form-group">Saída para almoço<input className="form-input" type="time" value={punchEditForm.saida_almoco} onChange={(event) => setPunchEditForm((current) => ({ ...current, saida_almoco: event.target.value }))} /></label>
+                        <label className="form-group">Retorno do almoço<input className="form-input" type="time" value={punchEditForm.retorno_almoco} onChange={(event) => setPunchEditForm((current) => ({ ...current, retorno_almoco: event.target.value }))} /></label>
+                      </div>
+                    );
                     return <>
                       <div><h4>{creatingPunch ? 'Novo registro histórico' : 'Corrigir horários do ponto'}</h4><p>{creatingPunch ? 'A inclusão ficará registrada na auditoria.' : needsReason ? 'Após 96h: justificativa obrigatória e correção auditada.' : 'Correção disponível por 96h após a criação.'}</p></div>
                       {creatingPunch && <label className="form-group historical-record-date">Data do registro<input className="form-input" required type="date" value={punchCreateDate} onChange={(event) => { setPunchCreateDate(event.target.value); setPunchEditForm((current) => ({ ...current, saida_data: current.saida ? event.target.value : '' })); }} /></label>}
                       <div className="employee-punch-edit-fields">
-                        <label className="form-group">Entrada<input className="form-input" required type="time" value={punchEditForm.entrada} onChange={(event) => setPunchEditForm((current) => ({ ...current, entrada: event.target.value }))} /></label>
-                        <label className="form-group">Saída para almoço<input className="form-input" type="time" value={punchEditForm.saida_almoco} onChange={(event) => setPunchEditForm((current) => ({ ...current, saida_almoco: event.target.value }))} /></label>
-                        <label className="form-group">Retorno do almoço<input className="form-input" type="time" value={punchEditForm.retorno_almoco} onChange={(event) => setPunchEditForm((current) => ({ ...current, retorno_almoco: event.target.value }))} /></label>
-                        <label className="form-group">Saída<input className="form-input" type="time" value={punchEditForm.saida} onChange={(event) => setPunchEditForm((current) => ({ ...current, saida: event.target.value }))} /></label>
+                        <label className="form-group">Entrada<input className="form-input" name="entrada" required type="time" value={punchEditForm.entrada} onChange={(event) => setPunchEditForm((current) => ({ ...current, entrada: event.target.value }))} /></label>
+                        <label className="form-group">Saída<input className="form-input" type="time" value={punchEditForm.saida} onChange={(event) => {
+                          const saida = event.target.value;
+                          setPunchEditForm((current) => ({ ...current, saida, saida_data: saida ? current.saida_data || recordDate : '' }));
+                        }} /></label>
                         {punchEditForm.saida && <label className="form-group">Data da saída<input className="form-input" required type="date" min={recordDate} max={addIsoDays(recordDate, 1)} value={punchEditForm.saida_data} onChange={(event) => setPunchEditForm((current) => ({ ...current, saida_data: event.target.value }))} /></label>}
                       </div>
+                      {creatingPunch ? lunchFields : (
+                        <details className="employee-punch-lunch-editor">
+                          <summary>Editar intervalo de almoço</summary>
+                          {lunchFields}
+                        </details>
+                      )}
                       <label className="form-group historical-record-reason">Observação do administrador<textarea className="form-input" required minLength={10} rows={3} value={punchEditReason} onChange={(event) => setPunchEditReason(event.target.value)} placeholder="Registre o motivo e o contexto desta alteração." /></label>
                       <div className="employee-punch-edit-actions"><button type="button" className="btn btn-secondary btn-sm" onClick={() => { setEditingPunchId(null); setCreatingPunch(false); }} disabled={savingPunch}>Cancelar</button><button className="btn btn-primary btn-sm" disabled={savingPunch || punchEditReason.trim().length < 10}>{savingPunch ? 'Salvando…' : creatingPunch ? 'Criar registro' : 'Salvar horários'}</button></div>
                     </>;
