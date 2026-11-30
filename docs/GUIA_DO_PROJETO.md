@@ -2,8 +2,9 @@
 
 Revisado em 30 de outubro de 2026
 
-**Aplicação:** [https://oc-mateus.github.io/KairoPont/](https://oc-mateus.github.io/KairoPont/)  
-**Código-fonte:** [https://github.com/oc-mateus/KairoPont](https://github.com/oc-mateus/KairoPont)
+**Aplicação:** [https://kairoetp.github.io/KairoPont/](https://kairoetp.github.io/KairoPont/)
+
+**Código-fonte:** [https://github.com/KairoETP/KairoPont](https://github.com/KairoETP/KairoPont)
 
 ## Resumo executivo
 
@@ -181,7 +182,7 @@ O projeto KairoPont registra as migrações listadas, com os buckets documentos 
 
 As solicitações guardam separadamente o último dia de férias e a data de retorno ao trabalho. Os registros anteriores foram preservados convertendo o antigo último dia em retorno no dia seguinte; pedidos novos usam saída e retorno explícitos.
 
-A função `vacation-decision-email` requer os secrets `RESEND_API_KEY` e `FERIAS_EMAIL_FROM` (endereço verificado no Resend). Sem eles, a decisão é gravada, mas o envio falha e pode ser tentado novamente na fila administrativa. Convites e redefinições dependem do SMTP do Supabase Auth e da URL permitida `https://oc-mateus.github.io/KairoPont/definir-senha`. O formulário de recuperação envia o retorno para essa rota; se o evento `PASSWORD_RECOVERY` chega pelo endereço padrão do Site URL, o app também encaminha a sessão para a página de nova senha.
+A função `vacation-decision-email` requer os secrets `RESEND_API_KEY` e `FERIAS_EMAIL_FROM` (endereço verificado no Resend). Sem eles, a decisão é gravada, mas o envio falha e pode ser tentado novamente na fila administrativa. Convites e redefinições dependem do SMTP do Supabase Auth e da URL permitida `https://kairoetp.github.io/KairoPont/definir-senha`. O formulário de recuperação envia o retorno para essa rota; se o evento `PASSWORD_RECOVERY` chega pelo endereço padrão do Site URL, o app também encaminha a sessão para a página de nova senha.
 
 Para perfis CLT existentes, o administrador precisa informar a data de admissão e confirmar com o RH a lista de horários habituais em Funcionários; sem esses campos, férias não são calculadas e o comparativo de ponto não fica disponível. Perfis PJ não usam escala de turno nem comparativo CLT.
 
@@ -202,7 +203,7 @@ O workflow .github/workflows/pages.yml constrói e publica o site a partir de ma
 - VITE_SUPABASE_URL: endereço público do projeto Supabase.
 - VITE_SUPABASE_ANON_KEY: chave anon ou publishable apropriada ao cliente.
 
-A URL pública da aplicação é https://oc-mateus.github.io/KairoPont/. O README do repositório e o campo Homepage do GitHub apontam para esse endereço.
+A URL pública da aplicação é https://kairoetp.github.io/KairoPont/. O README do repositório e o campo Homepage do GitHub apontam para esse endereço.
 
 ## Pendências para entrada em operação
 
@@ -228,7 +229,7 @@ Quando a gravação dos metadados de um documento falha, a aplicação tenta rem
 
 ## Repositório e publicação
 
-- Repositório: https://github.com/oc-mateus/KairoPont
-- Site: https://oc-mateus.github.io/KairoPont/
+- Repositório: https://github.com/KairoETP/KairoPont
+- Site: https://kairoetp.github.io/KairoPont/
 - Supabase: projeto KairoPont
 - Workflow: .github/workflows/pages.yml

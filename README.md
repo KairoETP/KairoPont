@@ -6,8 +6,8 @@
 <p align="center"><strong>Controle de jornada da Kairo Automações</strong></p>
 
 <p align="center">
-  <a href="https://oc-mateus.github.io/KairoPont/">Abrir aplicação</a> ·
-  <a href="https://github.com/oc-mateus/KairoPont">Ver repositório</a>
+  <a href="https://kairoetp.github.io/KairoPont/">Abrir aplicação</a> ·
+  <a href="https://github.com/KairoETP/KairoPont">Ver repositório</a>
 </p>
 
 ---
@@ -70,7 +70,7 @@ O cadastro cria perfis de funcionário. A atribuição do papel de administrador
 - Convites e e-mails de férias têm cotas persistentes por administrador e por projeto, com bloqueio antes de chamar os provedores. Perfil e notificações permitem alterar somente os campos autorizados no banco.
 - O acesso é feito com e-mail e senha, com seleção do vínculo CLT/PJ validada contra o cadastro do funcionário. Administradores podem usar qualquer opção. O CPF é solicitado no cadastro e usado para identificar o funcionário, não para entrar.
 
-O site está publicado. A URL padrão do Supabase Auth e o endereço permitido para redefinição de senha usam `https://oc-mateus.github.io/KairoPont/` e `https://oc-mateus.github.io/KairoPont/definir-senha`. Antes do uso operacional, revise as credenciais da conta administrativa de teste e confirme a entrega de e-mails do Auth. Os limites e tipos do Storage foram aplicados ao ambiente atual em 8 de novembro de 2026.
+O site está publicado. A URL padrão do Supabase Auth e o endereço permitido para redefinição de senha usam `https://kairoetp.github.io/KairoPont/` e `https://kairoetp.github.io/KairoPont/definir-senha`. Antes do uso operacional, revise as credenciais da conta administrativa de teste e confirme a entrega de e-mails do Auth. Os limites e tipos do Storage foram aplicados ao ambiente atual em 8 de novembro de 2026.
 
 ## Desenvolvimento local
 

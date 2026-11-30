@@ -2,7 +2,7 @@ export const SITE_NAME = 'KairoPont';
 export const SITE_OWNER = 'Mateus de Campos Oliveira';
 export const SITE_COMPANY = 'Kairo Automações';
 export const CONTACT_EMAIL = 'mcoliveira@kairoautomacoes.com.br';
-export const DEFAULT_SITE_URL = 'https://oc-mateus.github.io/KairoPont/';
+export const DEFAULT_SITE_URL = 'https://kairoetp.github.io/KairoPont/';
 
 export const PAGE_METADATA = {
   '/': { title: 'KairoPont — Registro e gestão de jornada', description: 'Registre entradas e saídas, consulte sua jornada e organize rotinas administrativas com o KairoPont.', index: true },

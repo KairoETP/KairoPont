@@ -8,11 +8,11 @@ const request = (body, headers = {}) => new Request('https://example.invalid', {
 const rejectsWith = (status) => (error) => error instanceof HttpError && error.status === status;
 
 test('CORS allows the application and rejects lookalike domains', () => {
-  const req = request('{}', { Origin: 'https://oc-mateus.github.io' });
+  const req = request('{}', { Origin: 'https://kairoetp.github.io' });
   const { reply, earlyResponse } = requestSecurity(req);
   assert.equal(earlyResponse, null);
-  assert.equal(reply({}).headers.get('Access-Control-Allow-Origin'), 'https://oc-mateus.github.io');
-  for (const origin of ['null', 'https://oc-mateus.github.io.attacker.invalid', 'https://evil.invalid']) {
+  assert.equal(reply({}).headers.get('Access-Control-Allow-Origin'), 'https://kairoetp.github.io');
+  for (const origin of ['null', 'https://kairoetp.github.io.attacker.invalid', 'https://evil.invalid']) {
     const { earlyResponse: denied } = requestSecurity(request('{}', { Origin: origin }));
     assert.equal(denied.status, 403);
     assert.equal(denied.headers.get('Access-Control-Allow-Origin'), null);

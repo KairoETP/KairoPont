@@ -47,7 +47,7 @@ Deno.test("Edge authorization, quotas and side effects", async (t) => {
   };
   const authenticated = () => setContext({ data: { userClaims: { id: actorId }, supabase: client, supabaseAdmin: client }, error: null });
   const req = (body: unknown) => new Request("https://example.invalid", {
-    method: "POST", headers: { "Content-Type": "application/json", Origin: "https://oc-mateus.github.io" }, body: JSON.stringify(body),
+    method: "POST", headers: { "Content-Type": "application/json", Origin: "https://kairoetp.github.io" }, body: JSON.stringify(body),
   });
 
   for (const [index, handler] of handlers.entries()) {

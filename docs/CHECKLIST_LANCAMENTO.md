@@ -33,9 +33,9 @@ As fontes agora são entregues pelo próprio site. Não há requisição de font
 
 ## Hospedagem e indexação
 
-O endereço atual é `https://oc-mateus.github.io/KairoPont/`. As páginas públicas têm HTML próprio com metadados; rotas autenticadas recebem `noindex,nofollow`. Esses metadados não substituem autenticação nem RLS.
+O endereço atual é `https://kairoetp.github.io/KairoPont/`. As páginas públicas têm HTML próprio com metadados; rotas autenticadas recebem `noindex,nofollow`. Esses metadados não substituem autenticação nem RLS.
 
-Robôs consultam `robots.txt` na raiz do domínio. O arquivo em `/KairoPont/robots.txt` não controla sozinho toda a origem `oc-mateus.github.io`; a publicação em um domínio próprio deverá disponibilizar o arquivo na raiz. O sitemap pode ser informado diretamente às ferramentas de busca. Não alteramos outros projetos da conta nem contratamos domínio.
+Robôs consultam `robots.txt` na raiz do domínio. O arquivo em `/KairoPont/robots.txt` não controla sozinho toda a origem `kairoetp.github.io`; a publicação em um domínio próprio deverá disponibilizar o arquivo na raiz. O sitemap pode ser informado diretamente às ferramentas de busca. Não alteramos outros projetos da conta nem contratamos domínio.
 
 ## Pendências externas
 

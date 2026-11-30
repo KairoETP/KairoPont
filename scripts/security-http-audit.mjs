@@ -54,7 +54,7 @@ for (const name of ['invite-employee','vacation-decision-email','support-assista
   await probe(`${name}: public key is not a user`, '/functions/v1/'+name, {method:'POST',body:{}});
   await probe(`${name}: forged administrator`, '/functions/v1/'+name, {method:'POST',token:forged,body:{}});
   await probe(`${name}: hostile origin`, '/functions/v1/'+name, {method:'OPTIONS',headers:{Origin:'https://attacker.invalid'},accept:[403]});
-  await probe(`${name}: application origin`, '/functions/v1/'+name, {method:'OPTIONS',headers:{Origin:'https://oc-mateus.github.io'},accept:[200,204]});
+  await probe(`${name}: application origin`, '/functions/v1/'+name, {method:'OPTIONS',headers:{Origin:'https://kairoetp.github.io'},accept:[200,204]});
 }
 await probe('anonymous private bucket listing','/storage/v1/object/list/documentos',{method:'POST',body:{prefix:'',limit:1},accept:[200,400,401,403]});
 // Listing can legitimately return HTTP 200 with [] under Storage RLS. Check

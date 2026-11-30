@@ -29,7 +29,7 @@ Essas cotas protegem os dois serviços de e-mail. Login e recuperação de senha
 ## Requisições e arquivos
 
 - Somente POST executa os serviços; OPTIONS atende à verificação do navegador.
-- Origens de navegador permitidas: `https://oc-mateus.github.io`, localhost e 127.0.0.1 nas portas 5173 e 4173. Uma nova hospedagem deve ser adicionada a `supabase/functions/_shared/security.mjs` antes de publicar as funções. A autorização continua obrigatória para chamadas sem cabeçalho Origin.
+- Origens de navegador permitidas: `https://kairoetp.github.io`, a origem anterior `https://oc-mateus.github.io` durante a transição, localhost e 127.0.0.1 nas portas 5173 e 4173. Uma nova hospedagem deve ser adicionada a `supabase/functions/_shared/security.mjs` antes de publicar as funções. A autorização continua obrigatória para chamadas sem cabeçalho Origin.
 - O corpo deve ser um objeto JSON de até 16 KiB, medidos durante a leitura. Campos desconhecidos são rejeitados, inclusive `role`, `ativo` e `auth_id`. Campos antigos de apresentação de escala são aceitos no convite para compatibilidade e descartados na persistência.
 - E-mail, nome, CPF, cargo, data e identificadores têm validação de tipo, formato e comprimento.
 - Documentos aceitam PDF, JPEG, PNG e WebP de até 10 MiB; avatares aceitam JPEG, PNG e WebP de até 5 MiB. Os limites valem também para chamadas diretas à API de Storage.

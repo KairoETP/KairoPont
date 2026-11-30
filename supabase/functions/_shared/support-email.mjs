@@ -23,7 +23,7 @@ export async function notifySupportTeam({ client, ticket, actorId, config, fetch
           reply_to: requester.email,
           subject: `KairoPont · Chamado #${ticket.protocol}`,
           // Plain text preserves the submitted message without interpreting HTML.
-          text: `Um novo chamado aguarda a equipe no KairoPont.\n\nProtocolo: #${ticket.protocol}\nCategoria: ${ticket.category}\nSolicitante: ${requesterName}\nE-mail: ${requester.email}\n\nMensagem:\n${ticket.description}\n\nUse “Responder” neste e-mail para falar diretamente com o solicitante.\n\nConsulte o chamado no painel de suporte:\nhttps://oc-mateus.github.io/KairoPont/admin/suporte`,
+          text: `Um novo chamado aguarda a equipe no KairoPont.\n\nProtocolo: #${ticket.protocol}\nCategoria: ${ticket.category}\nSolicitante: ${requesterName}\nE-mail: ${requester.email}\n\nMensagem:\n${ticket.description}\n\nUse “Responder” neste e-mail para falar diretamente com o solicitante.\n\nConsulte o chamado no painel de suporte:\nhttps://kairoetp.github.io/KairoPont/admin/suporte`,
         }),
       });
       success = response.ok;

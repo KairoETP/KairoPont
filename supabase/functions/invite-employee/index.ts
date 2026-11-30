@@ -116,7 +116,7 @@ Deno.serve(async (req) => {
 
     const { error: inviteError } = await ctx.supabaseAdmin.auth.admin.inviteUserByEmail(email, {
       data: { nome },
-      redirectTo: "https://oc-mateus.github.io/KairoPont/definir-senha",
+      redirectTo: "https://kairoetp.github.io/KairoPont/definir-senha",
     });
     if (inviteError) {
       await ctx.supabaseAdmin.from("funcionario_convites").delete().eq("email", email);

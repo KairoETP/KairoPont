@@ -15,7 +15,7 @@ test('each application route has a distinct title and appropriate indexing',()=>
 });
 
 test('public metadata uses the project base path without personal query strings',()=>{
-  assert.equal(siteUrl('/contato'), 'https://oc-mateus.github.io/KairoPont/contato');
+  assert.equal(siteUrl('/contato'), 'https://kairoetp.github.io/KairoPont/contato');
   const html=metadataHtml('/privacidade');
   assert.match(html,/og:image/);
   assert.match(html,/\/KairoPont\/privacidade/);
