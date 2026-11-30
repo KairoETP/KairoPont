@@ -77,7 +77,7 @@ export function formatPunchExitDate(record) {
 }
 
 export function getPunchContract(record, currentContract) {
-  return record.tipo_contrato || currentContract || 'clt';
+  return record?.tipo_contrato || currentContract || 'clt';
 }
 
 /**
@@ -302,18 +302,20 @@ function elapsedClockMilliseconds(startDate, startTime, endDate, endTime) {
   return start == null || end == null ? 0 : Math.max(0, end - start);
 }
 
-// Horas PJ com intervalo mínimo de 1h quando a jornada passa de 6h.
+const PJ_RECORDED_LUNCH_START_DATE = '2026-11-29';
+
+// Jornadas PJ encerradas a partir desta data descontam apenas o intervalo registrado.
 export function getElapsedWorkMinutes(record) {
   if (!record?.entrada || !record?.saida) return 0;
   const endDate = record.saida_data || record.data;
   const duration = elapsedClockMilliseconds(record.data, record.entrada, endDate, record.saida);
-  const hour = 3600000;
   let recordedBreak = 0;
   if (record.saida_almoco && record.retorno_almoco) {
     const { lunchDate, returnDate } = getRecordedLunchDates(record);
     recordedBreak = elapsedClockMilliseconds(lunchDate, record.saida_almoco, returnDate, record.retorno_almoco);
   }
-  const breakDuration = Math.max(recordedBreak, duration > 6 * hour ? hour : 0);
+  const usesLegacyDeduction = endDate < PJ_RECORDED_LUNCH_START_DATE && duration > 6 * 3600000;
+  const breakDuration = usesLegacyDeduction ? Math.max(recordedBreak, 3600000) : recordedBreak;
   return Math.max(0, duration - breakDuration) / 60000;
 }
 

@@ -40,7 +40,12 @@ export function getPjTimesheetSnapshot(records, downloadedAt, currentContract) {
     }
 
     if (record === latestRecord && !record.saida && cutoff - start < MAX_OPEN_SHIFT_MS) {
-      const minutes = getElapsedWorkMinutes({ ...record, saida: clock, saida_data: date });
+      const minutes = getElapsedWorkMinutes({
+        ...record,
+        retorno_almoco: record.saida_almoco && !record.retorno_almoco ? clock : record.retorno_almoco,
+        saida: clock,
+        saida_data: date,
+      });
       rows.set(record, { hours: formatMinutesAsHours(minutes), status: 'Em andamento*', hideExit: true });
       provisionalMinutes = minutes;
     } else {

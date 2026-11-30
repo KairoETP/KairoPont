@@ -27,7 +27,7 @@ function ExportIcon({ kind }) {
 
 function timesheetColumns(hasClt, mixedContracts) {
   return ['Data', ...(mixedContracts ? ['Vínculo'] : []), ...(hasClt ? ['Horário'] : []),
-    'Entrada', ...(hasClt ? ['Intervalo de almoço'] : []), 'Saída', 'Horas computadas', 'Status'];
+    'Entrada', 'Intervalo de almoço', 'Saída', 'Horas computadas', 'Status'];
 }
 
 export default function HistoryPage() {
@@ -37,7 +37,7 @@ export default function HistoryPage() {
   const dailyTotal = (record) => recordIsPj(record) ? calcElapsedDailyTotal(record) : calcDailyTotal(record);
   const shiftIdFor = (record) => inferShiftForRecord(record, profile?.escala_trabalho?.turno_id);
   const shiftFor = (record) => recordIsPj(record) ? '—' : getShiftLabel(shiftIdFor(record));
-  const lunchFor = (record) => recordIsPj(record) ? '—' : getLunchLabelForRecord(record, shiftIdFor(record));
+  const lunchFor = (record) => getLunchLabelForRecord(record, shiftIdFor(record), contractFor(record));
   const toast = useToast();
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -62,7 +62,7 @@ export default function HistoryPage() {
     ...(mixed ? [contractFor(record).toUpperCase()] : []),
     ...(clt ? [shiftFor(record)] : []),
     formatTime(record.entrada),
-    ...(clt ? [lunchFor(record)] : []),
+    lunchFor(record),
     pjRow?.hideExit ? '—' : `${formatTime(record.saida)}${record.saida_data && record.saida_data !== record.data ? ` (${formatDate(record.saida_data)})` : ''}`,
     pjRow?.hours ?? dailyTotal(record),
     pjRow?.status ?? (record.saida ? 'Completo' : 'Incompleto'),
@@ -387,7 +387,7 @@ export default function HistoryPage() {
                   {mixedContracts && <th>Vínculo</th>}
                   {hasClt && <th>Horário</th>}
                   <th>Entrada</th>
-                  {hasClt && <th>Intervalo de almoço</th>}
+                  <th>Intervalo de almoço</th>
                   <th>Saída</th>
                   <th>Horas computadas</th>
                   <th>Status</th>
@@ -400,7 +400,7 @@ export default function HistoryPage() {
                     {mixedContracts && <td>{contractFor(r).toUpperCase()}</td>}
                     {hasClt && <td>{shiftFor(r)}</td>}
                     <td>{formatTime(r.entrada)}</td>
-                    {hasClt && <td>{lunchFor(r)}</td>}
+                    <td>{lunchFor(r)}</td>
                     <td>{formatTime(r.saida)}{r.saida_data && r.saida_data !== r.data ? ` (${formatDate(r.saida_data + 'T12:00:00')})` : ''}</td>
                     <td><strong>{dailyTotal(r)}</strong></td>
                     <td>
@@ -430,10 +430,10 @@ export default function HistoryPage() {
                   <span className="table-card-label">Entrada</span>
                   <span className="table-card-value">{formatTime(r.entrada)}</span>
                 </div>
-                {hasClt && <div className="table-card-row">
+                <div className="table-card-row">
                   <span className="table-card-label">Intervalo de almoço</span>
                   <span className="table-card-value">{lunchFor(r)}</span>
-                </div>}
+                </div>
                 <div className="table-card-row">
                   <span className="table-card-label">Saída</span>
                   <span className="table-card-value">{formatTime(r.saida)}{r.saida_data && r.saida_data !== r.data ? ` (${formatDate(r.saida_data + 'T12:00:00')})` : ''}</span>

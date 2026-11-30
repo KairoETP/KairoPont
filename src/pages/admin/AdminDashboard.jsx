@@ -172,7 +172,7 @@ function PjAttendance({ employees, records, loading, periodStartMonth, periodMon
       <div className="section-heading">
         <div>
           <h3 id="pj-attendance-title">Jornada PJ</h3>
-          <p>Horas computadas com desconto de almoço nas jornadas acima de 6h.</p>
+          <p>Nas jornadas encerradas a partir de 29/11/2026, o cálculo desconta apenas o intervalo registrado.</p>
         </div>
       </div>
       {loading ? <p className="attendance-loading" role="status">Carregando indicadores PJ…</p>

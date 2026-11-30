@@ -20,7 +20,7 @@ export function getFixedLunchLabel(shiftId, workDate = null) {
   return `${lunch.start}–${lunch.end}${lunch.nextDay ? ' (dia seguinte)' : ''}`;
 }
 
-export function getLunchLabelForRecord(record, shiftId = null) {
+export function getLunchLabelForRecord(record, shiftId = null, contract = record?.tipo_contrato) {
   if (record?.saida_almoco && record?.retorno_almoco) {
     const start = String(record.saida_almoco).slice(0, 5);
     const end = String(record.retorno_almoco).slice(0, 5);
@@ -29,7 +29,7 @@ export function getLunchLabelForRecord(record, shiftId = null) {
     return `${start}–${end}${isNextDay ? ' (dia seguinte)' : ''}`;
   }
   if (record?.saida_almoco || record?.retorno_almoco) return 'Intervalo incompleto';
-  return getFixedLunchLabel(shiftId || inferShiftFromEntry(record?.entrada), record?.data);
+  return contract === 'pj' ? 'Sem intervalo' : getFixedLunchLabel(shiftId || inferShiftFromEntry(record?.entrada), record?.data);
 }
 
 export function getShiftLabel(id) {

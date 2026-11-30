@@ -3,7 +3,7 @@ import { useAuth } from '../contexts/AuthContext';
 import LoadError from '../components/LoadError';
 import { useToast } from '../contexts/ToastContext';
 import { supabase } from '../lib/supabase';
-import { addIsoDays, formatTime, getTodayInSP } from '../lib/utils';
+import { addIsoDays, formatTime, getPunchContract, getTodayInSP } from '../lib/utils';
 import { Spinner, Badge } from '../components/ui';
 import { getAssignedShiftId, getFixedLunchLabel, getShiftLabel } from '../lib/workShifts';
 import { capturePunchLocation, PUNCH_LOCATION_TIMEOUT_MS } from '../lib/punchLocation';
@@ -120,7 +120,7 @@ export default function PunchPage() {
   const yesterday = addIsoDays(todayDate, -1);
   const todayRecord = recentRecords.find((record) => record.data === todayDate)
     ?? recentRecords.find((record) => record.data === yesterday && !record.saida
-      && (profile?.tipo_contrato === 'pj' || record.turno_trabalhado === 'turno3'))
+      && (getPunchContract(record, profile?.tipo_contrato) === 'pj' || record.turno_trabalhado === 'turno3'))
     ?? null;
   const pendingCount = state?.events.filter((event) => !event.serverSaved && !event.error).length ?? 0;
   const rejected = state?.events.filter((event) => event.error) ?? [];
@@ -129,7 +129,9 @@ export default function PunchPage() {
   const hasFixedLunch = todayRecord
     ? getFixedLunchLabel(recordShiftId, todayRecord.data) !== 'Sem intervalo'
     : false;
-  const needsDynamicLunch = profile?.tipo_contrato !== 'pj' && Boolean(todayRecord) && !hasFixedLunch;
+  const isPjShift = getPunchContract(todayRecord, profile?.tipo_contrato) === 'pj';
+  const needsDynamicLunch = !isPjShift && Boolean(todayRecord) && !hasFixedLunch;
+  const lunchInProgress = Boolean(todayRecord?.saida_almoco && !todayRecord.retorno_almoco);
   const entryTimestamp = todayRecord?.entrada
     ? Date.parse(`${todayRecord.data}T${todayRecord.entrada}-03:00`)
     : null;
@@ -138,11 +140,15 @@ export default function PunchPage() {
     ? timestampForClock(todayRecord.data, todayRecord.saida_almoco, todayRecord.entrada)
     : null;
   const breakMinutes = breakStartTimestamp == null ? 0 : (currentTime.getTime() - breakStartTimestamp) / 60000;
-  const waitingForLunchReturn = needsDynamicLunch && todayRecord?.saida_almoco && !todayRecord?.retorno_almoco && breakMinutes < 60;
-  const canRegisterEarlyLunch = needsDynamicLunch && todayRecord && !todayRecord.saida
-    && !todayRecord.saida_almoco && !todayRecord.retorno_almoco && elapsedSinceEntryMinutes > 0 && elapsedSinceEntryMinutes <= 360;
+  const waitingForLunchReturn = needsDynamicLunch && lunchInProgress && breakMinutes < 60;
+  const canStartLunch = todayRecord?.entrada && !todayRecord.saida
+    && !todayRecord.saida_almoco && !todayRecord.retorno_almoco
+    && (isPjShift || (needsDynamicLunch && elapsedSinceEntryMinutes > 0 && elapsedSinceEntryMinutes <= 360));
 
-  const punchSteps = needsDynamicLunch && (todayRecord?.saida_almoco || elapsedSinceEntryMinutes > 360)
+  const showLunchSteps = isPjShift
+    ? Boolean(todayRecord?.saida_almoco || (todayRecord?.entrada && !todayRecord.saida))
+    : needsDynamicLunch && (todayRecord?.saida_almoco || elapsedSinceEntryMinutes > 360);
+  const punchSteps = showLunchSteps
     ? PUNCH_STEPS
     : PUNCH_STEPS.filter((step) => step.field !== 'saida_almoco' && step.field !== 'retorno_almoco');
 
@@ -150,11 +156,9 @@ export default function PunchPage() {
   const getNextStep = () => {
     if (!todayRecord) return 0; // entrada
     if (todayRecord.saida) return -1;
-    if (needsDynamicLunch) {
-      if (!todayRecord.saida_almoco && elapsedSinceEntryMinutes > 360) return punchSteps.findIndex((step) => step.field === 'saida_almoco');
-      if (todayRecord.saida_almoco && !todayRecord.retorno_almoco) return punchSteps.findIndex((step) => step.field === 'retorno_almoco');
-      if (todayRecord.saida_almoco && todayRecord.retorno_almoco) return punchSteps.findIndex((step) => step.field === 'saida');
-      return punchSteps.findIndex((step) => step.field === 'saida');
+    if (lunchInProgress && showLunchSteps) return punchSteps.findIndex((step) => step.field === 'retorno_almoco');
+    if (needsDynamicLunch && !todayRecord.saida_almoco && elapsedSinceEntryMinutes > 360) {
+      return punchSteps.findIndex((step) => step.field === 'saida_almoco');
     }
     return punchSteps.findIndex((step) => step.field === 'saida');
   };
@@ -317,7 +321,7 @@ export default function PunchPage() {
           )}
         </button>
 
-        {canRegisterEarlyLunch && (
+        {canStartLunch && (
           <button
             type="button"
             className="btn btn-secondary"

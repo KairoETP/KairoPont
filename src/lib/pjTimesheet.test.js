@@ -29,6 +29,14 @@ test('a recent PJ shift can cross midnight and old missing exits are not estimat
   assert.equal(getPjTimesheetSnapshot([pjShift], new Date('2026-11-17T04:30:00Z'), 'pj').provisionalMinutes, null);
 });
 
+test('provisional PJ hours stop at the lunch departure until the return is recorded', () => {
+  const record = { data: '2026-11-28', entrada: '20:00:00', saida_almoco: '23:30:00', tipo_contrato: 'pj' };
+  const cutoff = new Date('2026-11-29T03:15:00Z');
+  assert.equal(getPjTimesheetSnapshot([record], cutoff, 'pj').provisionalMinutes, 210);
+  const resumed = { ...record, retorno_almoco: '23:45:00' };
+  assert.equal(getPjTimesheetSnapshot([resumed], cutoff, 'pj').provisionalMinutes, 240);
+});
+
 test('both digital signatures are PDF signature widgets and fit after a full timesheet', () => {
   const pdf = new jsPDF({ orientation: 'landscape' });
   addPjSignatureFields(pdf, 185);

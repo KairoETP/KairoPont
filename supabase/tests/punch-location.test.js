@@ -20,8 +20,9 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
       CREATE TABLE funcionarios(id uuid PRIMARY KEY, auth_id uuid UNIQUE, ativo boolean, role text, tipo_contrato text, escala_trabalho jsonb, data_admissao date);
       CREATE TABLE registros_ponto(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), funcionario_id uuid REFERENCES funcionarios,
         data date, entrada time, saida_almoco time, retorno_almoco time, saida time, saida_data date, turno_trabalhado text,
-        created_at timestamptz DEFAULT now(), UNIQUE(funcionario_id, data));
-      CREATE TABLE auditoria(acao text, alvo_id uuid, detalhes jsonb);
+        tipo_contrato text, created_at timestamptz DEFAULT now(), UNIQUE(funcionario_id, data));
+      CREATE TABLE private.punch_contract_history(funcionario_id uuid, vigente_desde timestamptz, tipo_contrato text);
+      CREATE TABLE auditoria(admin_id uuid, acao text, alvo_id uuid, detalhes jsonb);
       CREATE FUNCTION public.is_admin() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$SELECT EXISTS(SELECT 1 FROM public.funcionarios WHERE auth_id=auth.uid() AND role='admin' AND ativo=true)$$;
       ALTER TABLE registros_ponto ENABLE ROW LEVEL SECURITY;
       GRANT SELECT ON registros_ponto, funcionarios TO authenticated;
@@ -29,7 +30,7 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
         funcionario_id IN (SELECT id FROM funcionarios WHERE auth_id=auth.uid() AND ativo=true) OR public.is_admin());
     `);
     const source = await readFile(new URL('../migrations/20261030174501_work_schedules_and_historical_punches.sql', import.meta.url), 'utf8');
-    for (const name of ['kairopont_infer_shift', 'kairopont_infer_employee_schedule', 'registrar_ponto', 'prevent_late_punch_record_changes']) {
+    for (const name of ['kairopont_infer_shift', 'kairopont_infer_employee_schedule', 'registrar_ponto', 'prevent_late_punch_record_changes', 'admin_apply_historical_punch']) {
       const start = source.indexOf(`CREATE OR REPLACE FUNCTION public.${name}(`);
       await db.exec(source.slice(start, source.indexOf('$$;', start) + 3));
     }
@@ -39,6 +40,10 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
     await db.exec(await readFile(new URL('../migrations/20261110164734_punch_location_sharing.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../migrations/20261112113641_async_punch_location.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../migrations/20261112115139_offline_punch_sync.sql', import.meta.url), 'utf8'));
+    const adminEdit = await readFile(new URL('../migrations/20261013195909_require_meal_break_after_six_hours.sql', import.meta.url), 'utf8');
+    await db.exec(adminEdit.slice(adminEdit.indexOf('CREATE OR REPLACE FUNCTION public.admin_edit_punch_record(')));
+    await db.exec(await readFile(new URL('../migrations/20261030175016_admin_punch_change_observations.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../migrations/20261130162241_allow_optional_pj_lunch.sql', import.meta.url), 'utf8'));
     for (const [id, role, active] of [[employee, 'employee', true], [other, 'employee', true], [admin, 'admin', true], [inactive, 'employee', false]]) {
       await db.query('INSERT INTO funcionarios(id,auth_id,ativo,role,tipo_contrato) VALUES($1,$1,$2,$3,$4)', [id, active, role, 'pj']);
     }
@@ -86,6 +91,65 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
         assert.ok(audit.every(({ detalhes }) => Date.parse(detalhes.horario_aparelho) < Date.parse(detalhes.recebido_em)));
       });
     });
+    const lunchOutId = '20000000-0000-0000-0000-000000000003';
+    const lunchReturnId = '20000000-0000-0000-0000-000000000004';
+    const lunchEntry = '2026-11-28T22:00:00-03:00';
+    const lunchOut = '2026-11-28T23:45:00-03:00';
+    const lunchReturn = '2026-11-29T00:15:00-03:00';
+    const lunchExit = '2026-11-29T07:00:00-03:00';
+
+    await t.test('PJ can record a short overnight lunch and does not have to take a break', async () => {
+      await as(employee, async () => {
+        await offline(captureId, 'entrada', captureId, lunchEntry);
+        const out = await offline(lunchOutId, 'saida_almoco', captureId, lunchOut);
+        assert.equal(out.registro.saida_almoco, '23:45:00');
+        assert.equal(out.localizacao_finalizada, true);
+        const returned = await offline(lunchReturnId, 'retorno_almoco', captureId, lunchReturn);
+        assert.equal(returned.registro.retorno_almoco, '00:15:00');
+        const closed = await offline(exitId, 'saida', captureId, lunchExit);
+        assert.equal(closed.registro.saida_data, '2026-11-29');
+        assert.equal(closed.registro.saida, '07:00:00');
+      });
+      await as(employee, async () => {
+        await offline(captureId, 'entrada', captureId, lunchEntry);
+        const closed = await offline(exitId, 'saida', captureId, lunchExit);
+        assert.equal(closed.registro.saida_almoco, null);
+        assert.equal(closed.registro.retorno_almoco, null);
+      });
+    });
+
+    await t.test('PJ must record a return before ending a shift with an open lunch', async () => {
+      await as(employee, async () => {
+        await offline(captureId, 'entrada', captureId, lunchEntry);
+        await offline(lunchOutId, 'saida_almoco', captureId, lunchOut);
+        await assert.rejects(offline(exitId, 'saida', captureId, lunchExit), /Registre o retorno do almoço/);
+      });
+    });
+
+    await t.test('CLT still needs one hour of lunch on a long Saturday shift', async () => {
+      await as(employee, async () => {
+        await db.exec('RESET ROLE');
+        await db.query("UPDATE funcionarios SET tipo_contrato = 'clt' WHERE id = $1", [employee]);
+        await db.exec('SET LOCAL ROLE authenticated');
+        await offline(captureId, 'entrada', captureId, '2026-11-28T08:00:00-03:00');
+        await offline(lunchOutId, 'saida_almoco', captureId, '2026-11-28T12:00:00-03:00');
+        await assert.rejects(offline(lunchReturnId, 'retorno_almoco', captureId, '2026-11-28T12:30:00-03:00'), /pelo menos 1 hora/);
+      });
+    });
+
+    await t.test('admin corrections accept short PJ breaks and shifts without lunch', async () => {
+      await as(admin, async () => {
+        const inserted = await db.query(`SELECT admin_apply_historical_punch(
+          NULL,$1,'2026-11-29','22:00','23:45','00:15','07:00','2026-11-30','Horários conferidos') AS id`, [employee]);
+        const id = inserted.rows[0].id;
+        assert.equal((await records())[0].turno_trabalhado, null);
+        await db.query(`SELECT admin_edit_punch_record($1,'22:00','23:45','00:20','07:00','2026-11-30','Retorno conferido')`, [id]);
+        assert.equal((await records())[0].retorno_almoco, '00:20:00');
+        await db.query(`SELECT admin_edit_punch_record($1,'22:00',NULL,NULL,'07:00','2026-11-30','Jornada sem intervalo')`, [id]);
+        assert.equal((await records())[0].saida_almoco, null);
+      });
+    });
+
     await t.test('offline submissions cannot use a different owner, a different open shift or a future clock', async () => {
       await as(other, () => assert.rejects(offline(captureId, 'entrada', captureId, null), /inválido ou inativo/));
       await as(null, () => assert.rejects(offline(captureId, 'entrada', captureId, null), /permission denied/), 'anon');

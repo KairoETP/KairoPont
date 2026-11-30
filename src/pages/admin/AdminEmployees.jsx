@@ -144,6 +144,7 @@ export default function AdminEmployees() {
   const contractFor = (record) => getPunchContract(record, selectedEmp?.tipo_contrato);
   const recordIsPj = (record) => contractFor(record) === 'pj';
   const shiftFor = (record) => record.turno_trabalhado || inferShiftFromEntry(record.entrada);
+  const lunchFor = (record) => getLunchLabelForRecord(record, shiftFor(record), contractFor(record));
   const employeeDailyTotal = (record) => recordIsPj(record) ? calcElapsedDailyTotal(record) : calcDailyTotal(record);
   const comparisonFor = (record) => recordIsPj(record)
     ? { expected: '—', balance: '—' }
@@ -340,7 +341,7 @@ export default function AdminEmployees() {
         </label>
       </div>}
       {editingEmployee && <label className="employee-support-access"><input type="checkbox" checked={employeeForm.suporte === true} onChange={(event) => setFormField('suporte', event.target.checked)} /><span><strong>Acesso ao suporte</strong><small>Permite consultar e responder chamados.</small></span></label>}
-      {employeeForm.tipo_contrato === 'pj' && <p className="vacation-form-note">PJ: apenas entrada e saída, sem horários habituais ou férias.</p>}
+      {employeeForm.tipo_contrato === 'pj' && <p className="vacation-form-note">PJ registra entrada, saída e a pausa de almoço quando fizer.</p>}
       {employeeForm.tipo_contrato === 'clt' && <>
         <fieldset className="employee-habitual-schedule-editor"><legend>Horários habituais</legend><p>Adicione todos os horários que este trabalhador costuma cumprir.</p>
           <div className="employee-habitual-schedule-list">{getHabitualSchedules(employeeForm).map((schedule) => <div className="employee-habitual-schedule" key={schedule.id}><div><strong>{getShiftLabel(schedule.id)}</strong><span>Almoço {schedule.saida_almoco || 'sem intervalo'}{schedule.retorno_almoco ? `–${schedule.retorno_almoco}` : ''}</span></div><button type="button" className="btn btn-ghost btn-sm" aria-label={`Remover horário ${getShiftLabel(schedule.id)}`} onClick={() => removeHabitualSchedule(schedule.id)}>Remover</button></div>)}</div>
@@ -530,7 +531,7 @@ export default function AdminEmployees() {
         period: `Período: ${formatDate(`${range.start}T12:00:00`)} a ${formatDate(`${range.end}T12:00:00`)}`,
         filename: `ponto-${safeFilename(selectedEmp.nome)}-${range.start}-a-${range.end}.xlsx`,
         calcDailyTotal: employeeDailyTotal,
-        lunchLabel: (record) => recordIsPj(record) ? '—' : getLunchLabelForRecord(record, shiftFor(record)),
+        lunchLabel: lunchFor,
         scheduleColumn: hasCltRecords ? { key: 'shift', header: 'Horário', width: 20, value: (record) => recordIsPj(record) ? '—' : getShiftLabel(shiftFor(record)) } : null,
         summary: pjRecords.length ? { label: 'Total de horas PJ', value: formatMinutesAsHours(employeePeriodMinutes) } : null,
         extraColumns: [
@@ -613,7 +614,7 @@ export default function AdminEmployees() {
       autoTable(pdf, {
         startY: reportStart,
         head: [['Data', ...(pdfMixed ? ['Vínculo'] : []), ...(hasPdfClt ? ['Horário'] : []), 'Entrada',
-          ...(hasPdfClt ? ['Intervalo de almoço'] : []), 'Saída', 'Saída em', 'Horas computadas',
+          'Intervalo de almoço', 'Saída', 'Saída em', 'Horas computadas',
           ...(hasPdfClt ? ['Previsto', 'Saldo'] : []), 'Status']],
         body: pdfRecords.map((record) => {
           const pjRow = pjSnapshot.rows.get(record);
@@ -622,7 +623,7 @@ export default function AdminEmployees() {
           return [
             formatDate(record.data), ...(pdfMixed ? [contractFor(record).toUpperCase()] : []),
             ...(hasPdfClt ? [pjRow ? '—' : getShiftLabel(shiftFor(record))] : []), formatTime(record.entrada),
-            ...(hasPdfClt ? [pjRow ? '—' : getLunchLabelForRecord(record, shiftFor(record))] : []),
+            lunchFor(record),
             showExit ? formatTime(record.saida) : '', showExit ? formatPunchExitDate(record) : '',
             pjRow?.hours ?? employeeDailyTotal(record),
             ...(hasPdfClt ? [comparison.expected, comparison.balance] : []),
@@ -827,7 +828,7 @@ export default function AdminEmployees() {
                     <table className="table">
                       <thead><tr>
                         <th>Data</th>{mixedContracts && <th>Vínculo</th>}{hasCltRecords && <th>Horário do dia</th>}
-                        <th>Entrada</th>{hasCltRecords && <th>Intervalo de almoço</th>}<th>Saída</th><th>Horas computadas</th>
+                        <th>Entrada</th><th>Intervalo de almoço</th><th>Saída</th><th>Horas computadas</th>
                         {hasCltRecords && <><th>Previsto</th><th>Saldo</th></>}<th>Status</th><th>Ações</th>
                       </tr></thead>
                       <tbody>{records.map((record) => {
@@ -839,7 +840,7 @@ export default function AdminEmployees() {
                           {mixedContracts && <td>{contractFor(record).toUpperCase()}</td>}
                           {hasCltRecords && <td>{pj ? '—' : getShiftLabel(shift)}</td>}
                           <td>{formatTime(record.entrada)}<PunchLocation location={record.entrada_localizacao} punched={Boolean(record.entrada)} label="entrada" /></td>
-                          {hasCltRecords && <td>{pj ? '—' : getLunchLabelForRecord(record, shift)}</td>}
+                          <td>{lunchFor(record)}</td>
                           <td>{formatTime(record.saida)}{record.saida_data && record.saida_data !== record.data ? ` (${formatDate(record.saida_data)})` : ''}<PunchLocation location={record.saida_localizacao} punched={Boolean(record.saida)} label="saída" /></td>
                           <td><strong>{employeeDailyTotal(record)}</strong></td>
                           {hasCltRecords && <><td>{comparison.expected}</td><td>{comparison.balance}</td></>}
