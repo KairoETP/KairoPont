@@ -6,7 +6,7 @@ import { fetchTimesheetReport, fetchTimesheetRows, supabase } from '../lib/supab
 import {
   formatTime, formatDate, formatPunchExitDate, calcDailyTotal, calcElapsedDailyTotal, getElapsedWorkMinutes, formatMinutesAsHours,
   getOvertimeMinutes, getPunchContract, getTodayInSP, getCurrentWeekRange, getCurrentMonthRange,
-  isValidDateRange, PJ_LUNCH_STATUS_LABELS,
+  getSaturdayScheduleNote, isValidDateRange, PJ_LUNCH_STATUS_LABELS,
 } from '../lib/utils';
 import { Spinner, EmptyState, Badge, Tabs } from '../components/ui';
 import { addKairoPdfHeader, addPjHoursSummary, addPjSignatureFields } from '../lib/pdfBranding';
@@ -152,7 +152,7 @@ export default function HistoryPage() {
         details: [
           `Vínculo no período: ${pdfMixed ? 'CLT e PJ' : hasPdfClt ? 'CLT' : 'PJ'}`,
           ...(hasPdfClt && profile.tipo_contrato === 'clt' && profile.escala_trabalho ? [`Horários habituais atuais: ${getRegisteredScheduleLabel(profile.escala_trabalho)}`] : []),
-          ...(hasPdfClt ? ['Sábados: 4h previstas, sem intervalo fixo'] : []),
+          ...(hasPdfClt ? [getSaturdayScheduleNote(start, end)] : []),
           `Período: ${formatDate(start + 'T00:00:00')} a ${formatDate(end + 'T00:00:00')}`,
           `Gerado em: ${downloadedAt.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })} (São Paulo)`,
         ],

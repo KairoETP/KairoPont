@@ -14,6 +14,7 @@ import {
   getExpectedShiftMinutes,
   getOvertimeMinutes,
   getPunchContract,
+  getSaturdayScheduleNote,
   getTodayInSP,
   isValidDateRange,
   getMonthRangeForDateInSP,
@@ -156,6 +157,39 @@ test('configured turno 2 adds up to 44 credited hours from Monday through Saturd
   const dates = ['2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15', '2026-10-16', '2026-10-17'];
   const weeklyMinutes = dates.reduce((sum, data) => sum + getExpectedShiftMinutes({ data }, 'turno2'), 0);
   assert.ok(Math.abs(weeklyMinutes - 44 * 60) < 1);
+});
+
+test('credits all time worked on Saturdays from December 2026 as overtime', () => {
+  const worked = { entrada: '08:00:00', saida: '13:00:00', turno_trabalhado: 'turno2' };
+  const previous = { ...worked, data: '2026-11-28' };
+  const current = { ...worked, data: '2026-12-05' };
+  assert.equal(getExpectedShiftMinutes(previous), 240);
+  assert.equal(getOvertimeMinutes(previous), 60);
+  assert.equal(getExpectedShiftMinutes(current), 0);
+  assert.equal(getExpectedShiftMinutes({ data: current.data }), 0);
+  assert.equal(getOvertimeMinutes(current), 300);
+  assert.equal(getOvertimeMinutes(current, 'turno2', true), 300);
+  assert.equal(getOvertimeMinutes({ ...current, saida: null }), 0);
+  assert.equal(getExpectedShiftMinutes({ ...current, data: '2026-12-01' }), 480);
+  assert.equal(getExpectedShiftMinutes({ ...current, data: '2026-12-04' }), 480);
+  assert.equal(getExpectedShiftMinutes({ ...current, data: '2026-12-06' }), null);
+});
+
+test('Saturday report notices follow the first affected Saturday and the report period', () => {
+  assert.match(getSaturdayScheduleNote('2026-11-01', '2026-11-30'), /4h/);
+  const december = getSaturdayScheduleNote('2026-12-01', '2026-12-31');
+  assert.match(december, /05\/12\/2026/);
+  assert.doesNotMatch(december, /4h/);
+  assert.match(getSaturdayScheduleNote('2026-11-28', '2026-12-05'), /4h.*05\/12\/2026/);
+});
+
+test('Saturday overtime excludes a recorded break and credits an overnight Saturday shift', () => {
+  const withBreak = {
+    data: '2026-12-05', entrada: '08:00:00', saida_almoco: '12:00:00', retorno_almoco: '13:00:00', saida: '16:00:00',
+  };
+  const overnight = { data: '2026-12-05', entrada: '21:00:00', saida_data: '2026-12-06', saida: '01:30:00', turno_trabalhado: 'turno3' };
+  assert.equal(getOvertimeMinutes(withBreak), 420);
+  assert.equal(getOvertimeMinutes(overnight), 300);
 });
 
 test('only an approved PJ request waives the minimum lunch deduction', () => {

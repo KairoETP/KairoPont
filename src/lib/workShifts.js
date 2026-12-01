@@ -4,6 +4,13 @@ export const WORK_SHIFTS = {
   turno3: { id: 'turno3', label: '14:00–22:52', start: '14:00', end: '22:52', lunchOut: '18:00', lunchReturn: '19:00' },
 };
 
+// Primeiro sábado após a mudança definida em 1º de dezembro de 2026.
+export const SATURDAY_OVERTIME_START = '2026-12-05';
+
+export function isSaturdayOvertimeDate(workDate) {
+  return workDate >= SATURDAY_OVERTIME_START && new Date(`${workDate}T00:00:00Z`).getUTCDay() === 6;
+}
+
 export function getFixedLunchSchedule(shiftId) {
   const shift = WORK_SHIFTS[shiftId];
   if (!shift?.lunchOut || !shift?.lunchReturn) return null;
@@ -114,7 +121,7 @@ export function getAssignedShiftId(schedule) {
 
 export function makeEmployeeSchedule(shiftId) {
   const shift = WORK_SHIFTS[shiftId] || WORK_SHIFTS.turno1;
-  return { tipo: shift.id, turno_id: shift.id, dias_semana: [1, 2, 3, 4, 5, 6], horarios_habituais: [makeHabitualSchedule(shift.id)] };
+  return { tipo: shift.id, turno_id: shift.id, dias_semana: [1, 2, 3, 4, 5], horarios_habituais: [makeHabitualSchedule(shift.id)] };
 }
 
 export function inferShiftForRecord(record, assignedShiftId) {

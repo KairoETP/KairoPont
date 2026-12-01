@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { addIsoDays, formatMinutesAsHours, getElapsedWorkMinutes, getOvertimeMinutes, getPunchContract, getTodayInSP } from '../../lib/utils';
 import { Spinner } from '../../components/ui';
-import { getAssignedShiftId, getNearestRegisteredSchedule, inferShiftFromEntry } from '../../lib/workShifts';
+import { getAssignedShiftId, getNearestRegisteredSchedule, inferShiftFromEntry, isSaturdayOvertimeDate } from '../../lib/workShifts';
 
 const ATTENDANCE_TRACKING_START = '2026-10-06';
 
@@ -88,7 +88,7 @@ function buildAttendanceChartData({ employees, records, vacations, holidays, tod
   for (let date = firstTrackedDate; date && date <= periodEnd && date < today; date = addIsoDays(date, 1)) {
     const bucket = buckets[chartBucketIndex(date, periodStartMonth, monthlyBuckets)];
     if (!bucket) continue;
-    if (holidayDates.has(date)) continue;
+    if (holidayDates.has(date) || isSaturdayOvertimeDate(date)) continue;
     const weekday = new Date(`${date}T12:00:00Z`).getUTCDay() || 7;
     scheduledEmployees.forEach((employee) => {
       if (employee.data_admissao && employee.data_admissao > date) return;
@@ -110,7 +110,8 @@ function buildAttendanceChartData({ employees, records, vacations, holidays, tod
     const shiftId = record.turno_trabalhado || inferShiftFromEntry(record.entrada) || getAssignedShiftId(employee.escala_trabalho);
     const actualEntry = clockMinutes(record.entrada);
     if (employee.escala_trabalho?.contabilizar_atrasos !== false
-      && !holidayDates.has(record.data) && expectedEntry != null && actualEntry != null && actualEntry > expectedEntry) bucket.delays += 1;
+      && !holidayDates.has(record.data) && !isSaturdayOvertimeDate(record.data)
+      && expectedEntry != null && actualEntry != null && actualEntry > expectedEntry) bucket.delays += 1;
     bucket.overtimeMinutes += getOvertimeMinutes(record, shiftId, holidayDates.has(record.data));
   });
 

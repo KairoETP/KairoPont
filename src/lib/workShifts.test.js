@@ -27,7 +27,8 @@ test('labels a recorded meal break on the following day', () => {
   }, 'turno3'), '02:00–03:00 (dia seguinte)');
 });
 
-test('builds the configured Saturday schedules for each shift', () => {
+test('builds habitual shifts with Monday through Friday as the default workdays', () => {
+  assert.deepEqual(makeEmployeeSchedule('turno1').dias_semana, [1, 2, 3, 4, 5]);
   assert.equal(makeEmployeeSchedule('turno1').horarios_habituais[0].entrada, '06:00');
   assert.equal(makeEmployeeSchedule('turno2').horarios_habituais[0].entrada, '08:00');
   assert.equal(makeEmployeeSchedule('turno3').horarios_habituais[0].entrada, '14:00');

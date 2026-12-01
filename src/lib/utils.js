@@ -2,7 +2,10 @@
  * Utilitários de data/hora para o fuso America/Sao_Paulo
  */
 
-import { getFixedLunchLabel, getFixedLunchSchedule, inferShiftForRecord, WORK_SHIFTS } from './workShifts.js';
+import {
+  getFixedLunchLabel, getFixedLunchSchedule, inferShiftForRecord, isSaturdayOvertimeDate,
+  SATURDAY_OVERTIME_START, WORK_SHIFTS,
+} from './workShifts.js';
 
 const TIMEZONE = 'America/Sao_Paulo';
 const saoPauloDate = new Intl.DateTimeFormat('en-CA', {
@@ -255,9 +258,10 @@ export function getCreditedDailyMinutes(record, shiftId = null) {
 }
 
 export function getExpectedShiftMinutes(record, shiftId = null) {
+  if (isSaturdayOvertimeDate(record?.data)) return 0;
   const shift = shiftId || inferShiftForRecord(record);
   if (!shift || !record?.data) return null;
-  const weekday = new Date(`${record.data}T12:00:00`).getDay() || 7;
+  const weekday = new Date(`${record.data}T00:00:00Z`).getUTCDay() || 7;
   if (weekday === 6) return 4 * 60;
   if (weekday === 7) return null;
   return WORK_SHIFTS[shift] ? 8 * 60 : null;
@@ -270,6 +274,14 @@ export function getOvertimeMinutes(record, shiftId = null, isHoliday = false) {
   const expected = getExpectedShiftMinutes(record, shift);
   if (expected == null) return 0;
   return Math.max(0, getCreditedDailyMinutes(record, shift) - expected);
+}
+
+export function getSaturdayScheduleNote(periodStart = SATURDAY_OVERTIME_START, periodEnd = periodStart) {
+  const previousRule = 'A previsão aos sábados era de 4h, sem intervalo fixo.';
+  if (periodEnd < SATURDAY_OVERTIME_START) return previousRule;
+  const currentRule = `Desde ${formatDate(SATURDAY_OVERTIME_START)}, toda jornada de sábado conta como hora extra.`;
+  const previousSaturday = addIsoDays(SATURDAY_OVERTIME_START, -7);
+  return periodStart <= previousSaturday ? `${previousRule} ${currentRule}` : currentRule;
 }
 
 export function formatMinutesAsHours(totalMinutes) {

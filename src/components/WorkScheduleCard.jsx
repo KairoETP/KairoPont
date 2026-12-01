@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { getSaturdayScheduleNote } from '../lib/utils';
 import { getHabitualSchedules, getRegisteredScheduleLabel } from '../lib/workShifts';
 
 export function WorkScheduleSummary({ schedule }) {
@@ -10,7 +11,7 @@ export function WorkScheduleSummary({ schedule }) {
       <span className="work-schedule-time">{item.entrada}–{item.saida}</span>
       <span className="work-schedule-meal">{item.saida_almoco && item.retorno_almoco ? `Almoço ${item.saida_almoco}–${item.retorno_almoco}` : 'Sem intervalo fixo'}</span>
     </article>)}
-    <p className="work-schedule-note">Sábados: 4h, sem intervalo fixo.</p>
+    <p className="work-schedule-note">{getSaturdayScheduleNote()}</p>
     {schedule.contabilizar_atrasos === false && <p className="work-schedule-note">Atrasos não contabilizados: horários variáveis.</p>}
   </div>;
 }

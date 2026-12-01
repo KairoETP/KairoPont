@@ -4,7 +4,11 @@ import { fetchAllRows, fetchTimesheetReport, fetchTimesheetRows, supabase } from
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
 import LoadError from '../../components/LoadError';
-import { addIsoDays, calcDailyTotal, calcElapsedDailyTotal, getElapsedWorkMinutes, getCreditedDailyMinutes, getExpectedShiftMinutes, getOvertimeMinutes, getPunchContract, formatDate, formatDateTime, formatMinutesAsHours, formatPunchExitDate, formatTime, getTodayInSP, isValidDateRange } from '../../lib/utils';
+import {
+  addIsoDays, calcDailyTotal, calcElapsedDailyTotal, getElapsedWorkMinutes, getCreditedDailyMinutes,
+  getExpectedShiftMinutes, getOvertimeMinutes, getPunchContract, getSaturdayScheduleNote, formatDate,
+  formatDateTime, formatMinutesAsHours, formatPunchExitDate, formatTime, getTodayInSP, isValidDateRange,
+} from '../../lib/utils';
 import { formatEmployeeDocument, isCnpjDocument, normalizeEmployeeDocument, validateEmployeeDocument } from '../../../supabase/functions/_shared/employee-document.mjs';
 import { Spinner, Badge, Avatar, ConfirmDialog } from '../../components/ui';
 import { addKairoPdfHeader, addPjHoursSummary, addPjSignatureFields } from '../../lib/pdfBranding';
@@ -14,7 +18,11 @@ import WorkScheduleCard from '../../components/WorkScheduleCard';
 import PjContracts from '../../components/PjContracts';
 import PunchLocation from '../../components/PunchLocation';
 import { locationExportColumns, locationLabel } from '../../lib/punchLocation';
-import { getAssignedShiftId, getHabitualSchedules, getLunchLabelForRecord, getShiftLabel, getRegisteredScheduleLabel, getNearestRegisteredSchedule, inferShiftFromEntry, makeEmployeeSchedule, makeHabitualSchedule, summarizeWorkedShifts, WORK_SHIFTS } from '../../lib/workShifts';
+import {
+  getAssignedShiftId, getHabitualSchedules, getLunchLabelForRecord, getShiftLabel, getRegisteredScheduleLabel,
+  getNearestRegisteredSchedule, inferShiftFromEntry, isSaturdayOvertimeDate, makeEmployeeSchedule,
+  makeHabitualSchedule, summarizeWorkedShifts, WORK_SHIFTS,
+} from '../../lib/workShifts';
 
 const FILTERS = [
   { id: 'day', label: 'Dia' },
@@ -96,8 +104,10 @@ function getScheduleComparison(record, schedule, isHoliday = false) {
     const workedMinutes = record.entrada && record.saida ? getCreditedDailyMinutes(record, record.turno_trabalhado || inferShiftFromEntry(record.entrada)) : null;
     return { expected: 'Feriado', balance: workedMinutes == null ? '—' : durationLabel(workedMinutes), overtimeMinutes: workedMinutes || 0 };
   }
-  const weekday = new Date(`${record.data}T12:00:00`).getDay() || 7;
-  if (schedule?.dias_semana?.length && !schedule.dias_semana.includes(weekday)) return { expected: 'Folga', balance: record.saida ? 'Extra' : '—' };
+  const weekday = new Date(`${record.data}T00:00:00Z`).getUTCDay() || 7;
+  if (!isSaturdayOvertimeDate(record.data) && schedule?.dias_semana?.length && !schedule.dias_semana.includes(weekday)) {
+    return { expected: 'Folga', balance: record.saida ? 'Extra' : '—' };
+  }
   const nearest = getNearestRegisteredSchedule(schedule, record.entrada);
   const expectedTime = nearest?.expected == null ? null : `${String(Math.floor(nearest.expected / 60)).padStart(2, '0')}:${String(nearest.expected % 60).padStart(2, '0')}`;
   const expectedShiftId = record.turno_trabalhado || (expectedTime ? inferShiftFromEntry(expectedTime) : getAssignedShiftId(schedule));
@@ -252,13 +262,14 @@ export default function AdminEmployees() {
     const schedule = employee.escala_trabalho || {};
     const habitualSchedules = getHabitualSchedules(schedule);
     const shiftId = habitualSchedules[0]?.id || (WORK_SHIFTS[schedule.turno_id || schedule.tipo] ? (schedule.turno_id || schedule.tipo) : inferShiftFromEntry(schedule.entrada) || 'turno1');
+    const defaultSchedule = makeEmployeeSchedule(shiftId);
     return {
       nome: employee.nome || '', email: employee.email || '', cpf: formatEmployeeDocument(employee.cpf), cargo: employee.cargo || '', tipo_contrato: employee.tipo_contrato || 'clt',
-      data_admissao: employee.data_admissao || '', ...makeEmployeeSchedule(shiftId),
+      data_admissao: employee.data_admissao || '', ...defaultSchedule,
       ...schedule,
       turno_id: shiftId,
       tipo: shiftId,
-      dias_semana: schedule.dias_semana?.length ? schedule.dias_semana : [1, 2, 3, 4, 5, 6],
+      dias_semana: schedule.dias_semana?.length ? schedule.dias_semana : defaultSchedule.dias_semana,
       horarios_habituais: habitualSchedules.length ? habitualSchedules : [makeHabitualSchedule(shiftId)],
       contabilizar_atrasos: schedule.contabilizar_atrasos !== false,
       suporte: employee.suporte === true,
@@ -616,7 +627,7 @@ export default function AdminEmployees() {
           `${isCnpjDocument(selectedEmp.cpf) ? 'CNPJ' : 'CPF'}: ${formatEmployeeDocument(selectedEmp.cpf)}`,
           `Vínculo no período: ${pdfMixed ? 'CLT e PJ' : hasPdfClt ? 'CLT' : 'PJ'}`,
           ...(hasPdfClt && selectedEmp.escala_trabalho ? [`Horários habituais atuais: ${getRegisteredScheduleLabel(selectedEmp.escala_trabalho)}`] : []),
-          ...(hasPdfClt ? ['Sábados: 4h previstas, sem intervalo fixo'] : []),
+          ...(hasPdfClt ? [getSaturdayScheduleNote(range.start, range.end)] : []),
           `Período: ${formatDate(`${range.start}T12:00:00`)} a ${formatDate(`${range.end}T12:00:00`)}`,
           `Gerado em: ${downloadedAt.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })} (São Paulo)`,
         ],
