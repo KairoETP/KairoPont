@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './contexts/AuthContext';
 import Layout from './components/Layout';
+import LoadError from './components/LoadError';
 import { Spinner } from './components/ui';
 import PageMetadata from './components/PageMetadata';
 
@@ -29,8 +30,17 @@ const CookiesPage = lazy(() => import('./pages/CookiesPage'));
 const LicensesPage = lazy(() => import('./pages/LicensesPage'));
 const SupportConfirmationPage = lazy(() => import('./pages/SupportConfirmationPage'));
 
+function SessionLoadError({ onRetry }) {
+  return (
+    <main className="public-state-page">
+      <h1>Não foi possível restaurar sua sessão</h1>
+      <LoadError message="Confira sua conexão e tente novamente para continuar." onRetry={onRetry} />
+    </main>
+  );
+}
+
 function PrivateRoute({ children, requireAdmin = false, requireSupport = false, requireClt = false, allowOfflinePunch = false }) {
-  const { session, profile, loading, signOut, refreshProfile, offlinePunchProfile } = useAuth();
+  const { session, profile, loading, sessionUnavailable, restoreSession, signOut, refreshProfile, offlinePunchProfile } = useAuth();
   const location = useLocation();
 
   if (allowOfflinePunch && offlinePunchProfile) {
@@ -40,6 +50,8 @@ function PrivateRoute({ children, requireAdmin = false, requireSupport = false, 
   if (loading) {
     return <div className="flex flex-center" style={{ minHeight: '100vh' }}><Spinner size="lg" /></div>;
   }
+
+  if (sessionUnavailable) return <SessionLoadError onRetry={restoreSession} />;
 
   if (!session) {
     return <Navigate to="/login" state={{ from: location }} replace />;
@@ -77,12 +89,13 @@ function PrivateRoute({ children, requireAdmin = false, requireSupport = false, 
 }
 
 function PublicRoute({ children }) {
-  const { session, profile, loading, offlinePunchProfile } = useAuth();
+  const { session, profile, loading, sessionUnavailable, restoreSession, offlinePunchProfile } = useAuth();
 
   if (offlinePunchProfile) return <Navigate to="/ponto" replace />;
   if (loading) {
     return <div className="flex flex-center" style={{ minHeight: '100vh' }}><Spinner size="lg" /></div>;
   }
+  if (sessionUnavailable) return <SessionLoadError onRetry={restoreSession} />;
 
   if (session) {
     return <Navigate to={profile?.role === 'admin' ? '/admin' : '/ponto'} replace />;
@@ -92,7 +105,7 @@ function PublicRoute({ children }) {
 }
 
 export default function App() {
-  const { passwordRecoveryPending, offlinePunchProfile } = useAuth();
+  const { passwordRecoveryPending } = useAuth();
   const location = useLocation();
 
   if (passwordRecoveryPending && !['/definir-senha', '/privacidade', '/termos', '/cookies', '/contato', '/licencas', '/suporte'].includes(location.pathname.replace(/\/+$/, ''))) {
@@ -102,7 +115,7 @@ export default function App() {
   return (
     <><PageMetadata /><Suspense fallback={<div className="flex flex-center" style={{ minHeight: '100vh' }}><Spinner size="lg" /></div>}>
       <Routes>
-        <Route path="/" element={offlinePunchProfile ? <Navigate to="/ponto" replace /> : <MarketingPage />} />
+        <Route path="/" element={<PublicRoute><MarketingPage /></PublicRoute>} />
         <Route path="/suporte" element={<SupportPage />} />
         <Route path="/suporte/confirmacao" element={<SupportConfirmationPage />} />
         <Route path="/contato" element={<ContactPage />} />

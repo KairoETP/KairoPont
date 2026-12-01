@@ -72,7 +72,7 @@ Na ficha do funcionário, **Editar cadastro** permite alterar nome, cargo, vínc
 
 Funcionários CLT podem enviar e consultar documentos autorizados e acessar férias. Essas áreas não são exibidas para contas PJ, que usam o ponto apenas para registrar e acompanhar as horas trabalhadas. Na administração, a seção de férias da ficha também é exclusiva para CLT.
 
-Na tela de login, administradores são encaminhados diretamente ao Painel Admin; funcionários CLT e PJ seguem para Registrar Ponto. A recuperação de senha funciona para os três tipos de conta e direciona o usuário à página para cadastrar uma nova senha.
+Após entrar ou reabrir o portal com uma sessão salva, administradores seguem para o Painel Admin e funcionários CLT e PJ vão para Registrar Ponto. A sessão é salva no navegador e renovada automaticamente. A opção **Sair da conta** encerra a sessão deste navegador. A recuperação de senha funciona para os três tipos de conta e direciona o usuário à página para cadastrar uma nova senha.
 
 O cadastro cria perfis de funcionário. A atribuição do papel de administrador é feita de forma controlada no banco, nunca pelo frontend.
 

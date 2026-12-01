@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { punchAccountKey, readOfflinePunchProfile, rememberOfflinePunchProfile, subscribeToPunchQueue, syncPunchQueue } from '../lib/offlinePunches';
 
@@ -9,38 +10,46 @@ export function AuthProvider({ children }) {
   const [profile, setProfile] = useState(null);
   const [cachedPunchProfile, setCachedPunchProfile] = useState(readOfflinePunchProfile);
   const [online, setOnline] = useState(() => navigator.onLine);
+  const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [profileUnavailable, setProfileUnavailable] = useState(false);
   const [loading, setLoading] = useState(true);
   const [passwordRecoveryPending, setPasswordRecoveryPending] = useState(false);
+  const authUserId = useRef(null);
+  const authEventId = useRef(0);
   const profileRequestId = useRef(0);
   const wasOffline = useRef(!navigator.onLine);
 
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-        if (event === 'PASSWORD_RECOVERY') setPasswordRecoveryPending(true);
-        if (event === 'SIGNED_OUT') setPasswordRecoveryPending(false);
-      if (event === 'SIGNED_OUT' && navigator.onLine) saveOfflineProfile(null);
-        setSession(session);
-        if (session?.user) {
-        setProfile((current) => current?.auth_id === session.user.id ? current : null);
-        if (!navigator.onLine) {
-          profileRequestId.current += 1;
-          setLoading(false);
-          return;
-        }
-          setLoading(true);
-          const requestId = ++profileRequestId.current;
-          // Do not make Supabase calls inside onAuthStateChange; auth-js holds an
-          // internal lock while notifying listeners.
-          window.setTimeout(() => fetchProfile(session.user.id, requestId), 0);
-        } else {
-          profileRequestId.current += 1;
-          setProfile(null);
-          setLoading(false);
-        }
-      });
+    let pending;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      authEventId.current += 1;
+      window.clearTimeout(pending);
+      if (event === 'PASSWORD_RECOVERY') setPasswordRecoveryPending(true);
+      if (event === 'SIGNED_OUT') {
+        setPasswordRecoveryPending(false);
+        saveOfflineProfile(null);
+      }
 
-    return () => subscription.unsubscribe();
+      // Supabase also emits a null initial session when a token refresh fails temporarily.
+      // Read the actual result after the auth callback has returned.
+      if (event === 'INITIAL_SESSION' && !nextSession && navigator.onLine) {
+        pending = window.setTimeout(restoreSession, 0);
+        return;
+      }
+
+      const userId = applySession(nextSession);
+      if (userId && navigator.onLine) {
+        const requestId = ++profileRequestId.current;
+        pending = window.setTimeout(() => fetchProfile(userId, requestId), 0);
+      }
+    });
+
+    return () => {
+      window.clearTimeout(pending);
+      authEventId.current += 1;
+      profileRequestId.current += 1;
+      subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -63,16 +72,7 @@ export function AuthProvider({ children }) {
     }
     if (!wasOffline.current) return;
     wasOffline.current = false;
-    let cancelled = false;
-    const restore = async () => {
-      const { data } = await supabase.auth.getSession();
-      if (cancelled || !data.session) return;
-      setSession(data.session);
-      await fetchProfile(data.session.user.id);
-    };
-    void restore().catch(() => {});
-    return () => { cancelled = true; };
-  // The auth subscription loads the initial profile and handles account changes.
+    void restoreSession();
   // This effect retries on the transition back to an online connection.
   }, [online]);
 
@@ -95,11 +95,56 @@ export function AuthProvider({ children }) {
     setCachedPunchProfile(readOfflinePunchProfile());
   }
 
+  function applySession(nextSession) {
+    const userId = nextSession?.user.id ?? null;
+    if (authUserId.current !== userId) {
+      authUserId.current = userId;
+      profileRequestId.current += 1;
+      setProfile(null);
+      setProfileUnavailable(false);
+      const cached = readOfflinePunchProfile();
+      if (userId && cached && cached.auth_id !== userId) saveOfflineProfile(null);
+      if (userId && navigator.onLine) setLoading(true);
+    }
+    setSession(nextSession);
+    setSessionUnavailable(false);
+    if (!userId || !navigator.onLine) setLoading(false);
+    return userId;
+  }
+
+  async function restoreSession() {
+    const eventId = authEventId.current;
+    if (!authUserId.current && navigator.onLine) setLoading(true);
+    let result;
+    try {
+      result = await supabase.auth.getSession();
+    } catch (error) {
+      if (eventId === authEventId.current) {
+        console.warn('Não foi possível consultar a sessão:', error);
+        if (!authUserId.current) setSessionUnavailable(true);
+        setLoading(false);
+      }
+      return;
+    }
+    if (eventId !== authEventId.current) return;
+    if (isAuthRetryableFetchError(result.error)) {
+      if (!authUserId.current) setSessionUnavailable(true);
+      setLoading(false);
+      return;
+    }
+
+    const userId = applySession(result.data.session);
+    if (navigator.onLine) {
+      if (userId) await fetchProfile(userId);
+      else saveOfflineProfile(null);
+    }
+  }
+
   async function fetchProfile(userId, requestId = ++profileRequestId.current) {
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 6000);
     try {
-      const { data, error } = await supabase
+      const { data, error, status } = await supabase
         .from('funcionarios')
         .select('id,auth_id,nome,cpf,email,cargo,ativo,role,suporte,foto_url,tipo_contrato,data_admissao,escala_trabalho')
         .eq('auth_id', userId)
@@ -109,9 +154,9 @@ export function AuthProvider({ children }) {
       if (error && error.code !== 'PGRST116') {
         console.error('Erro ao buscar perfil:', error);
       }
-      
-      if (requestId === profileRequestId.current) {
-        const unavailable = Boolean(error && !error.code);
+
+      if (requestId === profileRequestId.current && userId === authUserId.current) {
+        const unavailable = Boolean(error && error.code !== 'PGRST116' && status !== 401 && status !== 403);
         setProfileUnavailable(unavailable);
         if (!unavailable) {
           setProfile(data || null);
@@ -133,16 +178,12 @@ export function AuthProvider({ children }) {
       password,
     });
     if (error) throw error;
-    saveOfflineProfile(null);
     return data;
   }
 
   async function signOut() {
-    const { error } = await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
     if (error) throw error;
-    setSession(null);
-    setProfile(null);
-    setPasswordRecoveryPending(false);
   }
 
   function clearPasswordRecovery() {
@@ -151,7 +192,7 @@ export function AuthProvider({ children }) {
 
   async function refreshProfile() {
     if (session?.user) {
-      setLoading(true);
+      if (!profile) setLoading(true);
       await fetchProfile(session.user.id);
     }
   }
@@ -162,7 +203,9 @@ export function AuthProvider({ children }) {
     profile,
     loading,
     online,
-    offlinePunchProfile: (!online || (profileUnavailable && session))
+    sessionUnavailable,
+    restoreSession,
+    offlinePunchProfile: (!online || (!profile && profileUnavailable && session))
       && (!session || session.user.id === cachedPunchProfile?.auth_id)
       ? cachedPunchProfile : null,
     isAdmin: profile?.role === 'admin',
