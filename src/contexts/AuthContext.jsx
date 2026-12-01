@@ -13,6 +13,7 @@ export function AuthProvider({ children }) {
   const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [profileUnavailable, setProfileUnavailable] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [validatingLogin, setValidatingLogin] = useState(false);
   const [passwordRecoveryPending, setPasswordRecoveryPending] = useState(false);
   const authUserId = useRef(null);
   const authEventId = useRef(0);
@@ -77,7 +78,7 @@ export function AuthProvider({ children }) {
   }, [online]);
 
   useEffect(() => {
-    if (!online || !session || !profile?.ativo || session.user.id !== profile.auth_id) return;
+    if (validatingLogin || !online || !session || !profile?.ativo || session.user.id !== profile.auth_id) return;
     const sync = () => { void syncPunchQueue(supabase, profile).catch(() => {}); };
     const unsubscribe = subscribeToPunchQueue(punchAccountKey(profile), sync);
     const timer = setInterval(sync, 6000);
@@ -88,7 +89,7 @@ export function AuthProvider({ children }) {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', sync);
     };
-  }, [online, session?.user.id, profile]);
+  }, [validatingLogin, online, session?.user.id, profile]);
 
   function saveOfflineProfile(value) {
     rememberOfflinePunchProfile(value);
@@ -172,13 +173,32 @@ export function AuthProvider({ children }) {
     }
   }
 
-  async function signInWithEmail(email, password) {
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-    if (error) throw error;
-    return data;
+  async function signInWithEmail(email, password, contractType) {
+    setValidatingLogin(true);
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 6000);
+      const result = await supabase.from('funcionarios')
+        .select('role,tipo_contrato')
+        .eq('auth_id', data.user.id)
+        .abortSignal(controller.signal)
+        .maybeSingle()
+        .then((reply) => reply, (error) => ({ data: null, error }))
+        .finally(() => window.clearTimeout(timeout));
+
+      const loginProfile = result.data;
+      const recordedContract = loginProfile?.tipo_contrato || 'clt';
+      const requiredContract = loginProfile && loginProfile.role !== 'admin' && recordedContract !== contractType
+        ? recordedContract : null;
+      if (result.error || !loginProfile || requiredContract) await signOut();
+      if (result.error) throw result.error;
+      return { profile: loginProfile, requiredContract };
+    } finally {
+      setValidatingLogin(false);
+    }
   }
 
   async function signOut() {
@@ -197,20 +217,23 @@ export function AuthProvider({ children }) {
     }
   }
 
+  const currentSession = validatingLogin ? null : session;
+  const currentProfile = validatingLogin ? null : profile;
   const value = {
-    session,
-    user: session?.user ?? null,
-    profile,
-    loading,
+    session: currentSession,
+    user: currentSession?.user ?? null,
+    profile: currentProfile,
+    loading: loading || validatingLogin,
+    validatingLogin,
     online,
     sessionUnavailable,
     restoreSession,
-    offlinePunchProfile: (!online || (!profile && profileUnavailable && session))
+    offlinePunchProfile: !validatingLogin && (!online || (!profile && profileUnavailable && session))
       && (!session || session.user.id === cachedPunchProfile?.auth_id)
       ? cachedPunchProfile : null,
-    isAdmin: profile?.role === 'admin',
-    isSupport: profile?.ativo === true && profile?.suporte === true,
-    isActive: profile?.ativo === true,
+    isAdmin: currentProfile?.role === 'admin',
+    isSupport: currentProfile?.ativo === true && currentProfile?.suporte === true,
+    isActive: currentProfile?.ativo === true,
     passwordRecoveryPending,
     clearPasswordRecovery,
     signInWithEmail,

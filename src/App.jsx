@@ -39,8 +39,22 @@ function SessionLoadError({ onRetry }) {
   );
 }
 
+function ProfileLoadError() {
+  const { refreshProfile, signOut } = useAuth();
+  return (
+    <main className="public-state-page">
+      <h1>Não foi possível carregar seu cadastro</h1>
+      <p>Tente novamente ou entre em contato com o suporte.</p>
+      <div className="public-state-actions">
+        <button className="btn btn-primary" onClick={refreshProfile}>Tentar novamente</button>
+        <button className="btn btn-secondary" onClick={() => signOut().catch(() => {})}>Sair</button>
+      </div>
+    </main>
+  );
+}
+
 function PrivateRoute({ children, requireAdmin = false, requireSupport = false, requireClt = false, allowOfflinePunch = false }) {
-  const { session, profile, loading, sessionUnavailable, restoreSession, signOut, refreshProfile, offlinePunchProfile } = useAuth();
+  const { session, profile, loading, sessionUnavailable, restoreSession, signOut, offlinePunchProfile } = useAuth();
   const location = useLocation();
 
   if (allowOfflinePunch && offlinePunchProfile) {
@@ -57,9 +71,7 @@ function PrivateRoute({ children, requireAdmin = false, requireSupport = false, 
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (!profile) {
-    return <main className="public-state-page"><h1>Não foi possível carregar seu cadastro</h1><p>Tente novamente ou entre em contato com o suporte.</p><div className="public-state-actions"><button className="btn btn-primary" onClick={refreshProfile}>Tentar novamente</button><button className="btn btn-secondary" onClick={() => signOut().catch(() => {})}>Sair</button></div></main>;
-  }
+  if (!profile) return <ProfileLoadError />;
 
   if (profile?.ativo === false) {
     return (
@@ -88,9 +100,10 @@ function PrivateRoute({ children, requireAdmin = false, requireSupport = false, 
   return <Layout>{children}</Layout>;
 }
 
-function PublicRoute({ children }) {
-  const { session, profile, loading, sessionUnavailable, restoreSession, offlinePunchProfile } = useAuth();
+function PublicRoute({ children, loginForm = false }) {
+  const { session, profile, loading, validatingLogin, sessionUnavailable, restoreSession, offlinePunchProfile } = useAuth();
 
+  if (loginForm && validatingLogin) return children;
   if (offlinePunchProfile) return <Navigate to="/ponto" replace />;
   if (loading) {
     return <div className="flex flex-center" style={{ minHeight: '100vh' }}><Spinner size="lg" /></div>;
@@ -98,7 +111,8 @@ function PublicRoute({ children }) {
   if (sessionUnavailable) return <SessionLoadError onRetry={restoreSession} />;
 
   if (session) {
-    return <Navigate to={profile?.role === 'admin' ? '/admin' : '/ponto'} replace />;
+    if (!profile) return <ProfileLoadError />;
+    return <Navigate to={profile.role === 'admin' ? '/admin' : '/ponto'} replace />;
   }
 
   return children;
@@ -123,7 +137,7 @@ export default function App() {
         <Route path="/licencas" element={<LicensesPage />} />
         <Route path="/privacidade" element={<LegalPage type="privacy" />} />
         <Route path="/termos" element={<LegalPage type="terms" />} />
-        <Route path="/login" element={<PublicRoute><LoginPage /></PublicRoute>} />
+        <Route path="/login" element={<PublicRoute loginForm><LoginPage /></PublicRoute>} />
         <Route path="/recuperar-senha" element={<RecoverPasswordPage />} />
         <Route path="/definir-senha" element={<SetPasswordPage />} />
 

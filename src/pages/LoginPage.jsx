@@ -1,54 +1,38 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { Spinner } from '../components/ui';
 import InstallAppButton from '../components/InstallAppButton';
-import { supabase } from '../lib/supabase';
 import { Link } from 'react-router-dom';
 import LegalLinks from '../components/LegalLinks';
 
 export default function LoginPage() {
-  const [loading, setLoading] = useState(false);
-  const { signInWithEmail, signOut } = useAuth();
+  const { signInWithEmail, validatingLogin: loading } = useAuth();
   const toast = useToast();
-  const navigate = useNavigate();
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [contractType, setContractType] = useState('clt');
 
   const handleLogin = async (event) => {
     event.preventDefault();
-    setLoading(true);
     try {
       if (!loginEmail || !loginPassword) {
         toast.warning('Preencha todos os campos.');
         return;
       }
-      const { user } = await signInWithEmail(loginEmail.trim().toLowerCase(), loginPassword);
-      const { data: profile, error: profileError } = await supabase
-        .from('funcionarios')
-        .select('role,tipo_contrato')
-        .eq('auth_id', user.id)
-        .maybeSingle();
-      if (profileError) throw profileError;
+      const { profile, requiredContract } = await signInWithEmail(loginEmail.trim().toLowerCase(), loginPassword, contractType);
       if (!profile) {
-        await signOut();
         toast.error('Não encontramos um cadastro de funcionário para esta conta.');
         return;
       }
-      if (profile.role !== 'admin' && (profile.tipo_contrato || 'clt') !== contractType) {
-        await signOut();
-        toast.warning(`Esta conta está cadastrada como ${profile.tipo_contrato === 'pj' ? 'PJ' : 'CLT'}. Selecione esse tipo de vínculo para entrar.`);
+      if (requiredContract) {
+        toast.warning(`Esta conta está cadastrada como ${requiredContract === 'pj' ? 'PJ' : 'CLT'}. Selecione esse tipo de vínculo para entrar.`);
         return;
       }
       toast.success('Login realizado com sucesso!');
-      navigate(profile.role === 'admin' ? '/admin' : '/ponto');
     } catch (error) {
       const invalidCredentials = error.code === 'invalid_credentials' || /invalid login credentials/i.test(error.message || '');
       toast.error(invalidCredentials ? 'E-mail ou senha incorretos. Confira os dados e tente novamente.' : 'Não foi possível entrar. Confira sua conexão e tente novamente.');
-    } finally {
-      setLoading(false);
     }
   };
 
