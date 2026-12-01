@@ -47,6 +47,7 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
     await db.exec(await readFile(new URL('../migrations/20261130162241_allow_optional_pj_lunch.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../migrations/20261130164027_preserve_lunch_on_punch_correction.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../migrations/20261130172650_pj_lunch_waivers.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../migrations/20261201135217_automatic_pj_lunch.sql', import.meta.url), 'utf8'));
     for (const [id, role, active] of [[employee, 'employee', true], [other, 'employee', true], [admin, 'admin', true], [inactive, 'employee', false]]) {
       await db.query('INSERT INTO funcionarios(id,auth_id,ativo,role,tipo_contrato) VALUES($1,$1,$2,$3,$4)', [id, active, role, 'pj']);
     }
@@ -115,31 +116,41 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
     const lunchReturn = '2026-11-29T00:15:00-03:00';
     const lunchExit = '2026-11-29T07:00:00-03:00';
 
-    await t.test('PJ can record a short overnight lunch and does not have to take a break', async () => {
+    await t.test('PJ can close a long overnight shift with only entry and exit', async () => {
       await as(employee, async () => {
         await offline(captureId, 'entrada', captureId, lunchEntry);
-        const out = await offline(lunchOutId, 'saida_almoco', captureId, lunchOut);
-        assert.equal(out.registro.saida_almoco, '23:45:00');
-        assert.equal(out.localizacao_finalizada, true);
-        const returned = await offline(lunchReturnId, 'retorno_almoco', captureId, lunchReturn);
-        assert.equal(returned.registro.retorno_almoco, '00:15:00');
         const closed = await offline(exitId, 'saida', captureId, lunchExit);
         assert.equal(closed.registro.saida_data, '2026-11-29');
         assert.equal(closed.registro.saida, '07:00:00');
-      });
-      await as(employee, async () => {
-        await offline(captureId, 'entrada', captureId, lunchEntry);
-        const closed = await offline(exitId, 'saida', captureId, lunchExit);
         assert.equal(closed.registro.saida_almoco, null);
         assert.equal(closed.registro.retorno_almoco, null);
+        assert.equal(getElapsedWorkMinutes(closed.registro), 8 * 60);
       });
     });
 
-    await t.test('PJ must record a return before ending a shift with an open lunch', async () => {
+    await t.test('PJ lunch punches from older clients are rejected', async () => {
+      for (const [id, field, at] of [
+        [lunchOutId, 'saida_almoco', lunchOut],
+        [lunchReturnId, 'retorno_almoco', lunchReturn],
+      ]) {
+        await as(employee, async () => {
+          await offline(captureId, 'entrada', captureId, lunchEntry);
+          await assert.rejects(offline(id, field, captureId, at), { code: '22023', detail: 'pj_lunch_is_automatic' });
+        });
+      }
+    });
+
+    await t.test('PJ can close a shift with an open lunch from before the change', async () => {
       await as(employee, async () => {
-        await offline(captureId, 'entrada', captureId, lunchEntry);
-        await offline(lunchOutId, 'saida_almoco', captureId, lunchOut);
-        await assert.rejects(offline(exitId, 'saida', captureId, lunchExit), /Registre o retorno do almoço/);
+        await db.exec('RESET ROLE');
+        await db.query(`INSERT INTO registros_ponto (id,funcionario_id,data,entrada,saida_almoco,tipo_contrato)
+          VALUES ($1,$2,'2026-11-28','22:00','23:45','pj')`, [captureId, employee]);
+        await db.exec('SET LOCAL ROLE authenticated');
+        const { registro } = await offline(exitId, 'saida', captureId, lunchExit);
+        assert.equal(registro.saida, '07:00:00');
+        assert.equal(registro.saida_almoco, '23:45:00');
+        assert.equal(registro.retorno_almoco, null);
+        assert.equal(getElapsedWorkMinutes(registro), 8 * 60);
       });
     });
 

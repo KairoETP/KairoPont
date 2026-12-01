@@ -198,6 +198,12 @@ async function flushQueue(client, profile, key) {
 
     if (reply.data) {
       await confirmPunch(key, event.id, reply.data);
+    } else if (reply.error?.code === '22023' && reply.error.details === 'pj_lunch_is_automatic') {
+      // A previous version could queue PJ lunch punches before the policy changed.
+      await accountState(key, (current) => ({
+        ...current,
+        events: current.events.filter((item) => item.id !== event.id),
+      }));
     } else if (['P0001', '22023', '23505'].includes(reply.error?.code)) {
       await updateQueuedPunch(key, event.id, { error: reply.error.message, offline: true });
     } else {

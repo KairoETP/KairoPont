@@ -132,7 +132,7 @@ export default function PunchPage() {
     : false;
   const isPjShift = getPunchContract(todayRecord, profile?.tipo_contrato) === 'pj';
   const needsDynamicLunch = !isPjShift && Boolean(todayRecord) && !hasFixedLunch;
-  const lunchInProgress = Boolean(todayRecord?.saida_almoco && !todayRecord.retorno_almoco);
+  const lunchInProgress = needsDynamicLunch && Boolean(todayRecord.saida_almoco && !todayRecord.retorno_almoco);
   const entryTimestamp = todayRecord?.entrada
     ? Date.parse(`${todayRecord.data}T${todayRecord.entrada}-03:00`)
     : null;
@@ -141,14 +141,12 @@ export default function PunchPage() {
     ? timestampForClock(todayRecord.data, todayRecord.saida_almoco, todayRecord.entrada)
     : null;
   const breakMinutes = breakStartTimestamp == null ? 0 : (currentTime.getTime() - breakStartTimestamp) / 60000;
-  const waitingForLunchReturn = needsDynamicLunch && lunchInProgress && breakMinutes < 60;
-  const canStartLunch = todayRecord?.entrada && !todayRecord.saida
+  const waitingForLunchReturn = lunchInProgress && breakMinutes < 60;
+  const canStartLunch = needsDynamicLunch && todayRecord.entrada && !todayRecord.saida
     && !todayRecord.saida_almoco && !todayRecord.retorno_almoco
-    && (isPjShift || (needsDynamicLunch && elapsedSinceEntryMinutes > 0 && elapsedSinceEntryMinutes <= 360));
+    && elapsedSinceEntryMinutes > 0 && elapsedSinceEntryMinutes <= 360;
 
-  const showLunchSteps = isPjShift
-    ? Boolean(todayRecord?.saida_almoco || (todayRecord?.entrada && !todayRecord.saida))
-    : needsDynamicLunch && (todayRecord?.saida_almoco || elapsedSinceEntryMinutes > 360);
+  const showLunchSteps = needsDynamicLunch && (todayRecord.saida_almoco || elapsedSinceEntryMinutes > 360);
   const punchSteps = showLunchSteps
     ? PUNCH_STEPS
     : PUNCH_STEPS.filter((step) => step.field !== 'saida_almoco' && step.field !== 'retorno_almoco');
@@ -157,7 +155,7 @@ export default function PunchPage() {
   const getNextStep = () => {
     if (!todayRecord) return 0; // entrada
     if (todayRecord.saida) return -1;
-    if (lunchInProgress && showLunchSteps) return punchSteps.findIndex((step) => step.field === 'retorno_almoco');
+    if (lunchInProgress) return punchSteps.findIndex((step) => step.field === 'retorno_almoco');
     if (needsDynamicLunch && !todayRecord.saida_almoco && elapsedSinceEntryMinutes > 360) {
       return punchSteps.findIndex((step) => step.field === 'saida_almoco');
     }
@@ -308,11 +306,11 @@ export default function PunchPage() {
         {!isComplete && <p className="punch-policy-note">A entrada e a saída enviam a localização à administração quando ela está disponível.</p>}
         {showLunchRequest && (
           <div className="card punch-lunch-request">
-            <label className="punch-lunch-toggle">
-              <input type="checkbox" checked={Boolean(lunchDraft)} disabled={punching}
-                onChange={(event) => setLunchRequest(event.target.checked ? { recordId: todayRecord.id, reason: '' } : null)} />
+            <p className="punch-policy-note">Em jornadas acima de 6 horas, o sistema desconta 1 hora de almoço automaticamente.</p>
+            <button type="button" className="btn btn-secondary btn-sm" aria-expanded={Boolean(lunchDraft)} disabled={punching}
+              onClick={() => setLunchRequest(lunchDraft ? null : { recordId: todayRecord.id, reason: '' })}>
               Não almocei
-            </label>
+            </button>
             {lunchDraft && (
               <div className="form-group">
                 <label htmlFor="pj-lunch-reason">Por que você não almoçou?</label>
@@ -354,7 +352,7 @@ export default function PunchPage() {
           )}
         </button>
 
-        {canStartLunch && !lunchDraft && (
+        {canStartLunch && (
           <button
             type="button"
             className="btn btn-secondary"

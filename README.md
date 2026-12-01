@@ -40,7 +40,7 @@ flowchart LR
     F --> G
 ```
 
-O Supabase valida o tipo de vínculo e a sequência das marcações e grava os horários oficiais no servidor, no fuso de São Paulo. Funcionários PJ registram entrada e saída e, quando fazem uma pausa para almoço, registram a saída e o retorno. Funcionários CLT usam o almoço fixo nos dias úteis; em dias sem almoço previsto, jornadas acima de seis horas exigem uma pausa marcada de pelo menos uma hora antes da saída. O funcionário consulta os próprios registros e pode exportar o histórico.
+O Supabase valida o tipo de vínculo e a sequência das marcações e grava os horários oficiais no servidor, no fuso de São Paulo. Funcionários PJ registram apenas entrada e saída, com desconto automático do almoço. Funcionários CLT usam o almoço fixo nos dias úteis; em dias sem almoço previsto, jornadas acima de seis horas exigem uma pausa marcada de pelo menos uma hora antes da saída. O funcionário consulta os próprios registros e pode exportar o histórico.
 
 ### Registro e localização
 
@@ -58,7 +58,7 @@ A tela de ponto mostra um aviso quando o descanso desde a última saída é infe
 
 ### Jornada PJ e frequência
 
-Na seção **Jornada PJ** da visão geral, o administrador acompanha as horas da equipe e de cada funcionário com o mesmo filtro de período dos gráficos CLT. O cálculo desconta pelo menos uma hora de almoço quando a jornada PJ passa de seis horas. Ao marcar **Não almocei** na saída, o prestador informa o motivo. O desconto só é retirado após aprovação em **Pedidos de almoço PJ**.
+Na seção **Jornada PJ** da visão geral, o administrador acompanha as horas da equipe e de cada funcionário com o mesmo filtro de período dos gráficos CLT. Quando a jornada PJ passa de seis horas, o sistema desconta automaticamente uma hora de almoço. Se trabalhou direto, o prestador pode clicar em **Não almocei** e enviar a justificativa ao registrar a saída. O desconto só é retirado após aprovação em **Pedidos de almoço PJ**.
 
 O painel de frequência filtra mês atual, mês/ano específico, últimos seis meses ou último ano; mostra os gráficos gerais primeiro e permite selecionar um funcionário CLT para ver os mesmos indicadores no mesmo período. Quando um mês específico não tem registros CLT, o painel informa que não há dados para aquele período. A folha de ponto identifica o vínculo; CLT apresenta o horário de trabalho e intervalo fixo ou marcado, enquanto PJ apresenta entrada, eventual intervalo, saída e horas computadas. O cálculo de atrasos compara a marcação com o início mais próximo entre os horários habituais do funcionário, arredondados à hora cheia; uma entrada às 13h, por exemplo, fica associada ao horário das 14h quando esse for o mais próximo. O cadastro CLT permite vários horários habituais: 06h–15h (almoço 12h–13h), 08h–17h (almoço 12h–13h) e 14h–22h52 (almoço 18h–19h). A jornada prevista é de 8h nos dias úteis, 4h aos sábados sem intervalo fixo e folga aos domingos. A ficha, o histórico e os PDFs apresentam esses horários habituais.
 
