@@ -7,7 +7,7 @@ export function launchAssets({ baseUrl = DEFAULT_SITE_URL } = {}) {
   let root, out, written = false;
   let offlineFiles;
   return {
-    name: 'public-route-documents', apply: 'build',
+    name: 'route-documents', apply: 'build',
     configResolved(config) { root = config.root; out = resolve(root, config.build.outDir); },
     transformIndexHtml(html) {
       return html.replace(/<!-- page-meta:start -->[\s\S]*?<!-- page-meta:end -->/, `<!-- page-meta:start -->\n    ${metadataHtml('/', baseUrl)}\n    <!-- page-meta:end -->`);
@@ -45,8 +45,11 @@ export function launchAssets({ baseUrl = DEFAULT_SITE_URL } = {}) {
         .replace("'offline-build-version'", JSON.stringify(version))
         .replace('/* offline-build-files */ []', JSON.stringify(offlineFiles)));
       const render = (path) => index.replace(/<!-- page-meta:start -->[\s\S]*?<!-- page-meta:end -->/, `<!-- page-meta:start -->\n    ${metadataHtml(path,baseUrl)}\n    <!-- page-meta:end -->`);
-      for (const path of Object.keys(PAGE_METADATA).filter(path => path !== '/' && !path.startsWith('/admin') && !['/ponto','/historico','/documentos','/perfil','/ferias'].includes(path))) {
-        const file=resolve(out,path.slice(1),'index.html'); await mkdir(dirname(file),{recursive:true}); await writeFile(file,render(path));
+      for (const path of Object.keys(PAGE_METADATA)) {
+        if (path === '/') continue;
+        const file = resolve(out, path.slice(1), 'index.html');
+        await mkdir(dirname(file), { recursive: true });
+        await writeFile(file, render(path));
       }
       await writeFile(resolve(out,'404.html'),render('/pagina-inexistente'));
       const pages=Object.entries(PAGE_METADATA).filter(([,meta])=>meta.index).map(([path])=>siteUrl(path,baseUrl));

@@ -42,7 +42,7 @@ export default function SupportPage() {
 
   return <div className="support-page">
     <header className="support-header">
-      <Link className="marketing-brand" to="/" aria-label="KairoPont, início"><img src={`${import.meta.env.BASE_URL}assets/brand/web/mark-96.webp`} width="42" height="42" alt="" /><span><strong>KairoPont</strong><small>Central de ajuda</small></span></Link>
+      <Link className="marketing-brand" to="/"><img src={`${import.meta.env.BASE_URL}assets/brand/web/mark-96.webp`} width="42" height="42" alt="" /><span><strong>KairoPont</strong><small>Central de ajuda</small></span></Link>
       <Link className="btn btn-secondary" to={active ? (profile.role === 'admin' ? '/admin' : '/ponto') : '/login'}>{active ? 'Voltar ao portal' : 'Acessar minha conta'}</Link>
     </header>
     <main className="support-main">

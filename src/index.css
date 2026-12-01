@@ -68,7 +68,7 @@
   /* Texto */
   --text-primary: #17251c;
   --text-secondary: #425247;
-  --text-muted: #69766d;
+  --text-muted: #5f6c63;
   --text-inverse: #fffefa;
 
   /* Bordas */
@@ -2270,6 +2270,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .legal-body h2 { margin: var(--space-8) 0 var(--space-2); color: var(--text-primary); font-size: var(--font-lg); line-height: 1.35; }
 .legal-body h2:first-child { margin-top: 0; }
 .legal-body p { margin: 0 0 var(--space-4); }
+.legal-body a:not(.btn) { text-decoration: underline; text-underline-offset: 0.15em; }
 .legal-body ul { margin: 0 0 var(--space-4); padding-left: 1.35rem; }
 .legal-body li + li { margin-top: var(--space-2); }
 .legal-note { padding: var(--space-4); border-left: 3px solid var(--kairo-green-500); background: var(--bg-card-hover); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }

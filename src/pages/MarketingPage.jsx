@@ -24,7 +24,7 @@ export default function MarketingPage() {
   return (
     <main className="marketing-page">
       <header className="marketing-header">
-        <Link className="marketing-brand" to="/" aria-label="KairoPont, início">
+        <Link className="marketing-brand" to="/">
           <img src={`${import.meta.env.BASE_URL}assets/brand/web/mark-96.webp`} width="42" height="42" alt="" />
           <span><strong>KairoPont</strong><small>Controle de jornada</small></span>
         </Link>

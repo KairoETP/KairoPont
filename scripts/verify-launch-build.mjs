@@ -9,18 +9,26 @@ const index=await readFile(resolve(root,'index.html'),'utf8');
 assert.match(index,/Content-Security-Policy/);
 assert.doesNotMatch(index,/fonts\.googleapis|googletagmanager|google-analytics/);
 assert.match(index,/favicon\.ico/);
-for(const [path,meta] of Object.entries(PAGE_METADATA).filter(([path])=>path==='/'||!['/ponto','/historico','/documentos','/perfil','/ferias'].includes(path)&&!path.startsWith('/admin'))){
-  const file=path==='/'?'index.html':`${path.slice(1)}/index.html`;
-  const html=await readFile(resolve(root,file),'utf8');
-  assert.ok(html.includes(meta.title));
-  assert.ok(html.includes(meta.index?'index,follow':'noindex,nofollow'));
+const indexedUrls = [];
+for (const [path, meta] of Object.entries(PAGE_METADATA)) {
+  const file = path === '/' ? 'index.html' : `${path.slice(1)}/index.html`;
+  const html = await readFile(resolve(root, file), 'utf8');
+  assert.ok(html.includes(meta.title), `${path} must have its own title`);
+  const robots = meta.index ? 'index,follow' : 'noindex,nofollow';
+  assert.ok(html.includes(`<meta name="robots" content="${robots}">`), `${path} must have the correct indexing policy`);
+  const canonical = html.match(/<link rel="canonical" href="([^"]+)">/);
+  if (meta.index) {
+    assert.ok(canonical, `${path} must have a canonical URL`);
+    indexedUrls.push(canonical[1]);
+  } else {
+    assert.equal(canonical, null, `${path} must not have a canonical URL`);
+  }
 }
 const notFound=await readFile(resolve(root,'404.html'),'utf8');
 assert.match(notFound,/Página não encontrada/);
 assert.match(notFound,/noindex,nofollow/);
 const sitemap=await readFile(resolve(root,'sitemap.xml'),'utf8');
-assert.doesNotMatch(sitemap,/admin|login|perfil|historico|ponto<|confirmacao/);
-assert.match(sitemap,/contato/);
+assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]), indexedUrls);
 const image=await sharp(resolve(root,'assets/brand/web/og-kairopont.png')).metadata();
 assert.equal(image.width,1200);assert.equal(image.height,630);
 const manifest=JSON.parse(await readFile(resolve(root,'manifest.webmanifest'),'utf8'));

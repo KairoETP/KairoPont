@@ -24,6 +24,7 @@
 .support-page a:not(.btn):not(.marketing-brand), .admin-support a:not(.btn) { color: var(--text-success-strong); text-underline-offset: 4px; }
 .support-articles a { display: inline-block; margin-top: var(--space-4); font-weight: 600; }
 .support-guides-note { font-size: var(--font-sm); color: var(--text-muted); line-height: 1.65; padding-top: var(--space-5); }
+.support-guides-note a { text-decoration: underline; }
 .support-contact { background: var(--bg-secondary); padding: var(--space-6); border: 1px solid var(--border-default); border-radius: var(--radius-lg); }
 .support-contact > p { line-height: 1.65; margin-bottom: var(--space-5); overflow-wrap: anywhere; }
 .support-contact form > .btn { min-height: 44px; }
