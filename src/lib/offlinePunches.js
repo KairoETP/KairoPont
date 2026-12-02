@@ -113,6 +113,7 @@ export function projectPunchRecords(state, profile, today) {
     records.set(record.id, {
       ...record,
       ...(!event.serverSaved && { [event.field]: clock }),
+      ...(event.field === 'entrada' && !event.serverSaved && event.commute),
       ...(event.field === 'saida' && !event.serverSaved && { saida_data: date }),
       ...(event.location && { [locationField]: event.location }),
     });
@@ -185,13 +186,22 @@ async function flushQueue(client, profile, key) {
       const punch = {
         p_funcionario_id: profile.id,
         p_marcacao_id: event.id,
-        p_jornada_id: event.recordId,
         p_ocorrido_em: useDeviceTime ? event.at : null,
         p_localizacao: location,
       };
-      const request = event.pjLunchReason
-        ? client.rpc('sincronizar_saida_pj_sem_almoco', { ...punch, p_justificativa: event.pjLunchReason })
-        : client.rpc('sincronizar_marcacao_ponto', { ...punch, p_tipo: event.field });
+      let request;
+      if (event.field === 'entrada' && event.commute) {
+        request = client.rpc('sincronizar_entrada_com_deslocamento', {
+          ...punch,
+          p_veio_carro_proprio: event.commute.veio_carro_proprio,
+          p_carona_observacao: event.commute.carona_observacao,
+        });
+      } else {
+        const shiftPunch = { ...punch, p_jornada_id: event.recordId };
+        request = event.pjLunchReason
+          ? client.rpc('sincronizar_saida_pj_sem_almoco', { ...shiftPunch, p_justificativa: event.pjLunchReason })
+          : client.rpc('sincronizar_marcacao_ponto', { ...shiftPunch, p_tipo: event.field });
+      }
       reply = await request.abortSignal(controller.signal);
     } catch { reply = {}; }
     finally { clearTimeout(timer); }

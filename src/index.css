@@ -2128,6 +2128,11 @@ select.form-input {
 .punch-action-panel .btn-punch { margin-top: var(--space-2); }
 .punch-next-step { color: #344b39; }
 .punch-policy-note { max-width: 54ch; }
+.punch-extra-fields { width: min(100%, 36rem); }
+.punch-checkbox { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; }
+.punch-extra-fields .form-group { margin: var(--space-3) 0 0; }
+.punch-commute-detail { margin-top: var(--space-1); color: var(--text-secondary); font-size: var(--font-xs); white-space: normal; }
+.punch-commute-note { max-width: 30ch; white-space: pre-wrap; overflow-wrap: anywhere; }
 .punch-lunch-request { width: min(100%, 36rem); }
 .punch-lunch-request > .btn { margin-top: var(--space-3); }
 .punch-lunch-request .form-group { margin: var(--space-3) 0 0; }

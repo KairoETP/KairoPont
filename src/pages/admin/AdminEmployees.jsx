@@ -17,6 +17,7 @@ import { downloadTimesheetXlsx } from '../../lib/exportTimesheetXlsx';
 import WorkScheduleCard from '../../components/WorkScheduleCard';
 import PjContracts from '../../components/PjContracts';
 import PunchLocation from '../../components/PunchLocation';
+import PunchCommute from '../../components/PunchCommute';
 import { locationExportColumns, locationLabel } from '../../lib/punchLocation';
 import {
   getAssignedShiftId, getHabitualSchedules, getLunchLabelForRecord, getShiftLabel, getRegisteredScheduleLabel,
@@ -901,7 +902,11 @@ export default function AdminEmployees() {
                           <td>{formatDate(record.data)}{isHolidayRecord(record) && <div className="employee-punch-locked">Feriado</div>}</td>
                           {mixedContracts && <td>{contractFor(record).toUpperCase()}</td>}
                           {hasCltRecords && <td>{pj ? '—' : getShiftLabel(shift)}</td>}
-                          <td>{formatTime(record.entrada)}<PunchLocation location={record.entrada_localizacao} punched={Boolean(record.entrada)} label="entrada" /></td>
+                          <td>
+                            {formatTime(record.entrada)}
+                            <PunchCommute record={record} />
+                            <PunchLocation location={record.entrada_localizacao} punched={Boolean(record.entrada)} label="entrada" />
+                          </td>
                           <td>{lunchFor(record)}</td>
                           <td>{formatTime(record.saida)}{record.saida_data && record.saida_data !== record.data ? ` (${formatDate(record.saida_data)})` : ''}<PunchLocation location={record.saida_localizacao} punched={Boolean(record.saida)} label="saída" /></td>
                           <td><strong>{employeeDailyTotal(record)}</strong></td>

@@ -48,6 +48,7 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
     await db.exec(await readFile(new URL('../migrations/20261130164027_preserve_lunch_on_punch_correction.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../migrations/20261130172650_pj_lunch_waivers.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../migrations/20261201135217_automatic_pj_lunch.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../migrations/20261202150719_punch_commute.sql', import.meta.url), 'utf8'));
     for (const [id, role, active] of [[employee, 'employee', true], [other, 'employee', true], [admin, 'admin', true], [inactive, 'employee', false]]) {
       await db.query('INSERT INTO funcionarios(id,auth_id,ativo,role,tipo_contrato) VALUES($1,$1,$2,$3,$4)', [id, active, role, 'pj']);
     }
@@ -68,6 +69,10 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
       (await db.query('SELECT finalizar_localizacao_ponto($1,$2,$3,$4) AS location', [id, type, token, data])).rows[0].location;
     const offline = async (id, field, shift, occurred, position = null) => (
       await db.query('SELECT sincronizar_marcacao_ponto($1,$2,$3,$4,$5,$6) AS result', [employee, id, field, shift, occurred, position])
+    ).rows[0].result;
+    const entryWithCommute = async (ownCar, note, occurred = null, position = null) => (
+      await db.query('SELECT sincronizar_entrada_com_deslocamento($1,$2,$3,$4,$5,$6) AS result',
+        [employee, captureId, occurred, position, ownCar, note])
     ).rows[0].result;
     const exitId = '20000000-0000-0000-0000-000000000002';
     const employeeShift = async (contract = 'pj') => {
@@ -247,6 +252,49 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
       await as(employee, async () => {
         await offline(captureId, 'entrada', captureId, null);
         await assert.rejects(offline(exitId, 'saida', employee, null), /jornada mudou/i);
+      });
+    });
+    await t.test('commute answers persist atomically with an offline entry and survive a location retry', async () => {
+      await as(employee, async () => {
+        const { entry } = (await db.query(`SELECT
+          (current_date - 8 + time '08:00') AT TIME ZONE 'America/Sao_Paulo' AS entry`)).rows[0];
+        const saved = await entryWithCommute(true, ' \tSim\n ', entry);
+        assert.equal(saved.registro.entrada, '08:00:00');
+        assert.equal(saved.registro.veio_carro_proprio, true);
+        assert.equal(saved.registro.carona_observacao, 'Sim');
+        assert.equal(saved.localizacao_finalizada, false);
+        const replay = await entryWithCommute(false, null, null, location);
+        assert.equal(replay.registro.veio_carro_proprio, true);
+        assert.equal(replay.registro.carona_observacao, 'Sim');
+        assert.equal(replay.registro.entrada_localizacao.status, 'captured');
+        assert.equal(replay.localizacao_finalizada, true);
+        assert.equal((await records()).length, 1);
+
+        await db.query("SELECT set_config('request.jwt.claim.sub',$1,true)", [other]);
+        assert.equal((await records()).length, 0);
+        await db.query("SELECT set_config('request.jwt.claim.sub',$1,true)", [admin]);
+        assert.equal((await records())[0].carona_observacao, 'Sim');
+      });
+    });
+    await t.test('commute distinguishes explicit no from legacy entries and rejects inconsistent answers', async () => {
+      await as(other, () => assert.rejects(entryWithCommute(false, null), /inválido ou inativo/));
+      await as(null, () => assert.rejects(entryWithCommute(false, null), /permission denied/), 'anon');
+      await as(employee, async () => {
+        for (const [ownCar, note] of [[true, ' \t\n '], [true, 'a'.repeat(501)], [false, 'Sim'], [null, null]]) {
+          await db.exec('SAVEPOINT invalid_commute');
+          await assert.rejects(entryWithCommute(ownCar, note), /Confira a resposta/);
+          await db.exec('ROLLBACK TO invalid_commute; RELEASE invalid_commute');
+        }
+        assert.equal((await records()).length, 0);
+        await entryWithCommute(false, null);
+        const [record] = await records();
+        assert.equal(record.veio_carro_proprio, false);
+        assert.equal(record.carona_observacao, null);
+      });
+      await as(employee, async () => {
+        const legacy = await offline(captureId, 'entrada', captureId, null);
+        assert.equal(legacy.registro.veio_carro_proprio, null);
+        assert.equal(legacy.registro.carona_observacao, null);
       });
     });
     await t.test('a location payload cannot discard a queued punch and a correction still clears pending coordinates', async () => {

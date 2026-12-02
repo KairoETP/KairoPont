@@ -13,6 +13,7 @@ import {
 } from '../lib/offlinePunches';
 import { getIntershiftRestWarning } from '../lib/intershiftRest';
 import PunchLocation from '../components/PunchLocation';
+import PunchCommute from '../components/PunchCommute';
 
 export const PunchInIcon = <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>;
 export const LunchOutIcon = <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>;
@@ -47,6 +48,7 @@ export default function PunchPage() {
   const [currentTime, setCurrentTime] = useState(new Date());
   const [cooldown, setCooldown] = useState(false);
   const [lunchRequest, setLunchRequest] = useState(null);
+  const [commuteDraft, setCommuteDraft] = useState(null);
   const punchInFlight = useRef(false);
   const latestFetch = useRef(0);
   const todayDate = getTodayInSP(currentTime);
@@ -164,6 +166,11 @@ export default function PunchPage() {
 
   const nextStepIndex = getNextStep();
   const isComplete = Boolean(todayRecord?.saida);
+  const showCommute = punchSteps[nextStepIndex]?.field === 'entrada' && profile?.ativo;
+  const commuteKey = `${account}:${todayDate}`;
+  const ownCar = commuteDraft?.key === commuteKey;
+  const carpoolNote = ownCar ? commuteDraft.note.trim() : '';
+  const needsCarpoolNote = showCommute && ownCar && !carpoolNote;
   const lunchStatus = todayRecord?.situacao_almoco_pj;
   const showLunchRequest = isPjShift && Boolean(todayRecord?.entrada) && !isComplete
     && !todayRecord.saida_almoco && !todayRecord.retorno_almoco && !lunchStatus;
@@ -184,7 +191,7 @@ export default function PunchPage() {
 
   const handlePunch = async (fieldOverride = null) => {
     if (!account || !state || !profile.ativo || isComplete || punchInFlight.current || punching || cooldown || waitingForLunchReturn) return;
-    if (lunchDraft && !lunchReason) return;
+    if (needsCarpoolNote || (lunchDraft && !lunchReason)) return;
     punchInFlight.current = true;
 
     // Prevenção de clique duplo
@@ -207,6 +214,9 @@ export default function PunchPage() {
         recordId: step.field === 'entrada' ? id : todayRecord.id,
         offline: offlineMode || !navigator.onLine,
         locationDeadline: collectLocation ? at.getTime() + PUNCH_LOCATION_TIMEOUT_MS : null,
+        ...(step.field === 'entrada' && {
+          commute: { veio_carro_proprio: ownCar, carona_observacao: ownCar ? carpoolNote : null },
+        }),
         ...(step.field === 'saida' && lunchReason && { pjLunchReason: lunchReason }),
       }, profile);
       if (collectLocation) {
@@ -218,6 +228,7 @@ export default function PunchPage() {
         }).then((location) => storeLocation(location, true), () => storeLocation({ status: 'unavailable' }, true));
       }
       await saved;
+      if (step.field === 'entrada') setCommuteDraft(null);
       toast.success(`${step.label} salva neste aparelho.`);
     } catch (err) {
       toast.error('Erro ao registrar ponto: ' + err.message);
@@ -304,6 +315,24 @@ export default function PunchPage() {
         )}
         {punching && <p className="punch-action-intro" role="status">Registrando ponto…</p>}
         {!isComplete && <p className="punch-policy-note">A entrada e a saída enviam a localização à administração quando ela está disponível.</p>}
+        {showCommute && (
+          <div className="card punch-extra-fields">
+            <label className="punch-checkbox">
+              <input type="checkbox" checked={ownCar} disabled={punching}
+                onChange={(event) => setCommuteDraft(event.target.checked ? { key: commuteKey, note: '' } : null)} />
+              Vim de carro próprio
+            </label>
+            {ownCar && (
+              <div className="form-group">
+                <label htmlFor="punch-carpool-note">Trouxe alguém de carona?</label>
+                <textarea id="punch-carpool-note" className="form-input" rows={2} maxLength={500}
+                  required value={commuteDraft.note} disabled={punching} aria-describedby="punch-carpool-help"
+                  onChange={(event) => setCommuteDraft({ key: commuteKey, note: event.target.value })} />
+                <p id="punch-carpool-help" className="punch-policy-note">Escreva “Sim” ou “Não”.</p>
+              </div>
+            )}
+          </div>
+        )}
         {showLunchRequest && (
           <div className="card punch-lunch-request">
             <p className="punch-policy-note">Em jornadas acima de 6 horas, o sistema desconta 1 hora de almoço automaticamente.</p>
@@ -330,7 +359,7 @@ export default function PunchPage() {
         <button
           className="btn-punch"
           onClick={() => handlePunch()}
-          disabled={isComplete || punching || cooldown || waitingForLunchReturn || !profile?.ativo || Boolean(lunchDraft && !lunchReason)}
+          disabled={isComplete || punching || cooldown || waitingForLunchReturn || !profile?.ativo || needsCarpoolNote || Boolean(lunchDraft && !lunchReason)}
         >
           {punching ? (
             <Spinner />
@@ -407,6 +436,7 @@ export default function PunchPage() {
                     {isCompleted ? formatTime(value) : isCurrent ? 'Aguardando registro' : '—'}
                     {queued && !queued.serverSaved && ' · Pendente de envio'}
                   </div>
+                  {step.field === 'entrada' && <PunchCommute record={todayRecord} />}
                   {(step.field === 'entrada' || step.field === 'saida') && (
                     <PunchLocation
                       location={todayRecord?.[`${step.field}_localizacao`]}
