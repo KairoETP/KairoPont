@@ -94,6 +94,7 @@ Deno.test("support handler keeps providers and permissions behind explicit gates
     await t.step('support retry sends the stored message and requester reply address, not the operator identity', async () => {
       Deno.env.set('SUPPORT_EMAIL_ENABLED', 'true');
       Deno.env.set('SUPPORT_EMAIL_FROM', 'sender@example.invalid');
+      Deno.env.set('SUPPORT_EMAIL', 'support@example.invalid');
       Deno.env.set('RESEND_API_KEY', 'test');
       const originalFetch = globalThis.fetch;
       let sent = false;
@@ -101,7 +102,7 @@ Deno.test("support handler keeps providers and permissions behind explicit gates
         const message = JSON.parse(options.body as string);
         assert(message.reply_to === 'solicitante@example.invalid', 'Reply must go to the ticket owner');
         assert(message.text.includes('Pessoa Solicitante') && message.text.includes('Mensagem completa do chamado para responder'), 'Missing contact or message');
-        assert(message.to[0] === 'mcoliveira@kairoautomacoes.com.br', 'Wrong support destination');
+        assert(message.to[0] === 'support@example.invalid', 'Wrong support destination');
         sent = true;
         return Promise.resolve(new Response('{}'));
       }) as typeof fetch;

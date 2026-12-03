@@ -3,13 +3,13 @@ import { createSupabaseContext } from "npm:@supabase/server@1.9.2";
 import { HttpError, readJsonObject, requestSecurity, stringField, uuidField } from "../_shared/security.mjs";
 import { answerSupportQuestion } from "../_shared/support-answer.mjs";
 import { notifySupportTeam } from "../_shared/support-email.mjs";
-import { DEFAULT_SUPPORT_EMAIL, SUPPORT_CATEGORIES } from "../../../shared/support.mjs";
+import { SUPPORT_CATEGORIES } from "../../../shared/support.mjs";
 
 function readEmailConfig() {
   return {
-    enabled: Deno.env.get("SUPPORT_EMAIL_ENABLED") !== "false",
+    enabled: Deno.env.get("SUPPORT_EMAIL_ENABLED") === "true",
     apiKey: Deno.env.get("RESEND_API_KEY") || "",
-    to: Deno.env.get("SUPPORT_EMAIL") || DEFAULT_SUPPORT_EMAIL,
+    to: Deno.env.get("SUPPORT_EMAIL")?.trim() || "",
     from: Deno.env.get("SUPPORT_EMAIL_FROM") || Deno.env.get("FERIAS_EMAIL_FROM") || "",
   };
 }

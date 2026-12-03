@@ -7,6 +7,7 @@ import { formatEmployeeDocument, isCnpjDocument } from '../../supabase/functions
 import { Spinner, Avatar } from '../components/ui';
 import WorkScheduleCard from '../components/WorkScheduleCard';
 import PjContracts from '../components/PjContracts';
+import AdminMfa from '../components/AdminMfa';
 
 export default function ProfilePage() {
   const { profile, refreshProfile } = useAuth();
@@ -194,6 +195,8 @@ export default function ProfilePage() {
           </span>
         </div>
       </div>
+
+      {profile.role === 'admin' && profile.ativo && <AdminMfa />}
 
       {/* Edit Form */}
       <div className="card">

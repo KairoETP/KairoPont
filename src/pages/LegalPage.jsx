@@ -19,7 +19,7 @@ function PrivacyPolicy() {
         <li>Registros de jornada e alterações administrativas, para consultar, corrigir, auditar e exportar folhas de ponto.</li>
         <li>Localização do dispositivo na entrada e na saída, incluindo latitude, longitude e precisão aproximada, quando o navegador permitir a captura. Uma falha ou recusa de permissão fica indicada no registro. Não há rastreamento contínuo. A administração consulta esses dados e escolhe se serão incluídos nos relatórios PDF e Excel.</li>
         <li>Pedidos de férias e documentos enviados pelo funcionário, quando esses recursos forem aplicáveis ao vínculo.</li>
-        <li>Foto de perfil opcional, para exibição de avatar. O arquivo fica em um bucket público de imagens; não envie imagens sensíveis ou que não queira tornar acessíveis publicamente.</li>
+        <li>Foto de perfil opcional, para exibição de avatar. Não envie imagens sensíveis como foto de perfil.</li>
         <li>Preferências básicas do aplicativo, como tema e sessão de acesso, guardadas no navegador para manter o funcionamento escolhido.</li>
         <li>Dúvidas e chamados de suporte, quando o atendimento estiver habilitado, para orientar o uso do portal e acompanhar as respostas da equipe. Evite incluir senhas, CPF e informações médicas nas mensagens.</li>
       </ul>

@@ -27,7 +27,7 @@ const buckets = [
   {
     name: 'fotos-funcionarios',
     options: {
-      public: true,
+      public: false,
       fileSizeLimit: 5 * 1024 * 1024,
       allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
     },
@@ -42,4 +42,4 @@ for (const bucket of buckets) {
 }
 
 console.log('Bucket documentos privado (10 MB; PDF, JPEG, PNG ou WebP).');
-console.log('Bucket fotos-funcionarios público (5 MB; JPEG, PNG ou WebP).');
+console.log('Bucket fotos-funcionarios privado (5 MB; JPEG, PNG ou WebP).');
