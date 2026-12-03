@@ -116,7 +116,7 @@ A tela aceita PDF, JPEG, PNG e WebP e informa limite de 10 MB. A configuração 
 
 O arquivo é enviado antes dos metadados do documento. Se a gravação dos metadados falhar após o envio, o código atual pode deixar um arquivo sem referência na tabela; não há compensação automática que remova esse arquivo.
 
-O bucket fotos-funcionarios é privado. O app baixa os avatares com a sessão do próprio funcionário ativo ou de um administrador com segundo fator. Não armazene documentos ou imagens sensíveis nesse bucket. Os documentos médicos pertencem ao bucket privado documentos.
+O bucket fotos-funcionarios é privado. O app baixa os avatares com a sessão do próprio funcionário ativo ou de um administrador ativo. Não armazene documentos ou imagens sensíveis nesse bucket. Os documentos médicos pertencem ao bucket privado documentos.
 
 ## Segurança e papéis
 

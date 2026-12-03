@@ -10,6 +10,7 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
   const other = '10000000-0000-0000-0000-000000000002';
   const admin = '10000000-0000-0000-0000-000000000003';
   const inactive = '10000000-0000-0000-0000-000000000004';
+  const inactiveAdmin = '10000000-0000-0000-0000-000000000005';
   const location = { status: 'captured', latitude: -23.55052, longitude: -46.633308, accuracy: 15, secret: 'discard', recorded_at: '1900-01-01' };
   try {
     await db.exec(`
@@ -57,14 +58,16 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
       roles.indexOf('CREATE OR REPLACE FUNCTION public.admin_update_employee_employment('),
     ));
     await db.exec(await readFile(new URL('../migrations/20261203170002_require_admin_mfa.sql', import.meta.url), 'utf8'));
-    for (const [id, role, active] of [[employee, 'employee', true], [other, 'employee', true], [admin, 'admin', true], [inactive, 'employee', false]]) {
+    await db.exec(await readFile(new URL('../migrations/20261203201228_allow_admin_password_sign_in.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../migrations/20261203202424_update_admin_authorization_messages.sql', import.meta.url), 'utf8'));
+    for (const [id, role, active] of [[employee, 'employee', true], [other, 'employee', true], [admin, 'admin', true], [inactive, 'employee', false], [inactiveAdmin, 'admin', false]]) {
       await db.query('INSERT INTO funcionarios(id,auth_id,ativo,role,tipo_contrato) VALUES($1,$1,$2,$3,$4)', [id, active, role, 'pj']);
     }
-    async function setActor(actor, aal = actor === admin ? 'aal2' : 'aal1') {
+    async function setActor(actor, aal = 'aal1') {
       await db.query("SELECT set_config('request.jwt.claim.sub',$1,true), set_config('request.jwt.claims',$2,true)",
         [actor || '', JSON.stringify(aal ? { aal } : {})]);
     }
-    async function as(actor, callback, role = 'authenticated', aal = actor === admin ? 'aal2' : 'aal1') {
+    async function as(actor, callback, role = 'authenticated', aal = 'aal1') {
       await db.exec('BEGIN');
       try {
         await setActor(actor, aal);
@@ -199,7 +202,7 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
       captureId, changes, 'Horários conferidos pela administração',
     ]);
 
-    await t.test('administrative RPCs reject a missing second factor even for an active admin', async () => {
+    await t.test('administrative RPCs require an active administrator', async () => {
       const changeRole = () => db.query("SELECT admin_update_employee($1,true,'admin')", [employee]);
       for (const call of [
         changeRole,
@@ -207,8 +210,7 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
         () => decideLunchRequest(true),
         () => db.query("SELECT salvar_contrato_pj(NULL,NULL,'Teste',NULL,NULL,NULL,ARRAY[]::uuid[])"),
       ]) {
-        await as(admin, () => assert.rejects(call(), { code: '42501' }), 'authenticated', 'aal1');
-        await as(admin, () => assert.rejects(call(), { code: '42501' }), 'authenticated', null);
+        await as(inactiveAdmin, () => assert.rejects(call(), { code: '42501' }));
         await as(employee, () => assert.rejects(call(), { code: '42501' }), 'authenticated', 'aal2');
       }
       await as(admin, async () => {
@@ -565,7 +567,6 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
       await db.query("INSERT INTO registros_ponto(funcionario_id,data,entrada,entrada_localizacao) VALUES($1,current_date,'08:00',$2)", [employee, location]);
       await as(other, async () => { assert.equal((await records()).length, 0); });
       await as(inactive, async () => { assert.equal((await records()).length, 0); });
-      await as(admin, async () => { assert.equal((await records()).length, 0); }, 'authenticated', 'aal1');
       await as(admin, async () => { assert.equal((await records()).length, 1); });
       await as(employee, () => assert.rejects(db.query("UPDATE registros_ponto SET entrada_localizacao='{}'"), /permission denied/));
     });

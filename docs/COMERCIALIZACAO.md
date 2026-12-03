@@ -13,7 +13,7 @@ A aplicação ainda não oferece arquitetura multiempresa. Não conecte várias 
 - [ ] Remover ou rotacionar a conta administrativa de teste e confirmar a identidade do administrador real.
 - [ ] Executar `npm run configure:storage` em ambiente seguro para aplicar as restrições server-side dos dois buckets: documentos privados (10 MB; PDF, JPEG, PNG e WebP) e fotos privadas (5 MB; JPEG, PNG e WebP).
 - [ ] Habilitar proteção do Supabase Auth contra senhas comprometidas e definir a política de senha.
-- [ ] Confirmar o cadastro do segundo fator pelos administradores da instalação e validar a recuperação de acesso.
+- [ ] Validar a recuperação de acesso das contas administrativas.
 - [ ] Confirmar SMTP, URLs de redirecionamento, e-mail do Resend e secrets das Edge Functions em cada projeto.
 - [ ] Fazer teste de ponta a ponta com contas fictícias: convite, ativação, recuperação de senha, papéis, isolamento, ponto, correção auditada, férias, upload, download assinado e notificações.
 - [ ] Confirmar backups, retenção, procedimento de restauração, prazo de resposta e responsável por incidentes.
