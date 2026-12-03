@@ -66,3 +66,9 @@ Uma nova integração de IA deve executar no servidor, usar cotas por usuário e
 Antes de disponibilizar um webhook de pagamento, valide a assinatura sobre o corpo original com a biblioteca oficial do provedor, registre o identificador de evento de forma única para impedir repetição e confira pedido, conta, valor e moeda no servidor. A liberação do produto deve ocorrer em uma transação idempotente após essas verificações.
 
 Referências: [RLS no Supabase](https://supabase.com/docs/guides/database/postgres/row-level-security), [permissões por coluna](https://supabase.com/docs/guides/database/postgres/column-level-security), [restrições de buckets](https://supabase.com/docs/guides/storage/buckets/creating-buckets).
+
+## Publicação em duas etapas
+
+1. Publique a interface compatível antes de aplicar as novas políticas. A tela recupera entradas antigas na fila, pede a confirmação de deslocamento e preserva a hora original. O modo offline guarda marcações de mais de 96 horas para revisão administrativa.
+2. Depois de conferir a publicação, aplique as migrações de ponto e de acesso às fotos. Use a API de Storage para tornar privado o bucket de avatares. A função de suporte exige a configuração explícita de `SUPPORT_EMAIL_ENABLED=true` e de um destinatário de suporte da instalação; os chamados ficam no painel mesmo sem envio.
+3. Administradores ativos podem cadastrar o aplicativo autenticador em **Meu perfil**. A inscrição não muda as permissões atuais. Antes de exigir segundo fator no servidor, confirme o cadastro dos administradores, o acesso com uma sessão em segundo fator e um procedimento de recuperação. Não aplique a exigência enquanto houver risco de bloqueio.

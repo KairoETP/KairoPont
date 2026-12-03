@@ -145,7 +145,7 @@ export function updateQueuedPunch(key, id, patch) {
 export function retryQueuedPunches(key) {
   return accountState(key, (state) => ({
     ...state,
-    events: state.events.map((event) => event.error ? { ...event, error: null } : event),
+    events: state.events.map((event) => event.error && !event.reviewRequired ? { ...event, error: null } : event),
   }));
 }
 
@@ -173,6 +173,9 @@ async function flushQueue(client, profile, key) {
     if (navigator.onLine === false) break;
     const event = (await readPunchState(key)).events.find((item) => item.id === original.id);
     if (!event || event.error) continue;
+    // An old client could save an entry before commute information existed.
+    // Keep the original timestamp and wait until the employee confirms it.
+    if (event.field === 'entrada' && !event.commute && !event.serverSaved) break;
     const waitingForLocation = event.locationDeadline > Date.now() && !event.locationDone;
     if (event.serverSaved && waitingForLocation) continue;
     const location = event.locationDeadline && !waitingForLocation
@@ -214,6 +217,8 @@ async function flushQueue(client, profile, key) {
         ...current,
         events: current.events.filter((item) => item.id !== event.id),
       }));
+    } else if (reply.error?.code === '22023' && reply.error.details === 'offline_sync_window_expired') {
+      await updateQueuedPunch(key, event.id, { error: reply.error.message, reviewRequired: true, offline: true });
     } else if (['P0001', '22023', '23505'].includes(reply.error?.code)) {
       await updateQueuedPunch(key, event.id, { error: reply.error.message, offline: true });
     } else {

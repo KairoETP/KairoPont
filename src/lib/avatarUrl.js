@@ -12,9 +12,15 @@ export function safeAvatarUrl(value, supabaseUrl) {
   } catch { return null; }
 }
 
-export function managedAvatarPath(value, supabaseUrl, employeeId) {
+export function avatarObjectPath(value, supabaseUrl) {
+  if (typeof value === 'string' &&
+      /^[0-9a-f-]{36}\/[a-z0-9_.-]+\.(?:jpe?g|png|webp)$/i.test(value)) return value;
   const url = safeAvatarUrl(value, supabaseUrl);
-  if (!url) return null;
-  const path = new URL(url).pathname.split('/').slice(-2).join('/');
+  return url ? new URL(url).pathname.split('/').slice(-2).join('/') : null;
+}
+
+export function managedAvatarPath(value, supabaseUrl, employeeId) {
+  const path = avatarObjectPath(value, supabaseUrl);
+  if (!path) return null;
   return path.startsWith(`${employeeId}/`) ? path : null;
 }

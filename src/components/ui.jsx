@@ -1,5 +1,6 @@
 import { useState, useEffect, useId, useRef } from 'react';
-import { safeAvatarUrl } from '../lib/avatarUrl';
+import { avatarObjectPath } from '../lib/avatarUrl';
+import { supabase } from '../lib/supabase';
 
 function DialogFrame({ onClose, titleId, size, children }) {
   const dialog = useRef(null);
@@ -103,7 +104,23 @@ export function EmptyState({ icon = '📋', title, text, action }) {
 }
 
 export function Avatar({ src, name, size = 'md' }) {
-  const imageUrl = safeAvatarUrl(src, import.meta.env.VITE_SUPABASE_URL);
+  const path = avatarObjectPath(src, import.meta.env.VITE_SUPABASE_URL);
+  const [image, setImage] = useState(null);
+  const imageUrl = image?.path === path ? image.url : null;
+  useEffect(() => {
+    if (!path) return;
+    let mounted = true;
+    let objectUrl;
+    supabase.storage.from('fotos-funcionarios').download(path).then(({ data, error }) => {
+      if (!mounted || error || !data || !['image/jpeg', 'image/png', 'image/webp'].includes(data.type)) return;
+      objectUrl = URL.createObjectURL(data);
+      setImage({ path, url: objectUrl });
+    }).catch(() => {});
+    return () => {
+      mounted = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [path]);
   const sizeClass = size !== 'md' ? `avatar-${size}` : '';
   const initials = name
     ? name.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase()

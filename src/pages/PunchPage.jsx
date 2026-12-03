@@ -49,6 +49,7 @@ export default function PunchPage() {
   const [cooldown, setCooldown] = useState(false);
   const [lunchRequest, setLunchRequest] = useState(null);
   const [commuteDraft, setCommuteDraft] = useState(null);
+  const [legacyCarpool, setLegacyCarpool] = useState('');
   const punchInFlight = useRef(false);
   const latestFetch = useRef(0);
   const todayDate = getTodayInSP(currentTime);
@@ -127,6 +128,7 @@ export default function PunchPage() {
     ?? null;
   const pendingCount = state?.events.filter((event) => !event.serverSaved && !event.error).length ?? 0;
   const rejected = state?.events.filter((event) => event.error) ?? [];
+  const legacyEntry = state?.events.find((event) => event.field === 'entrada' && !event.commute && !event.serverSaved && !event.reviewRequired);
   const assignedShiftId = getAssignedShiftId(profile?.escala_trabalho);
   const recordShiftId = todayRecord?.turno_trabalhado || assignedShiftId;
   const hasFixedLunch = todayRecord
@@ -294,13 +296,35 @@ export default function PunchPage() {
               {offlineMode ? 'Os pontos serão enviados quando a conexão voltar e o app estiver aberto.' : 'Aguarde a confirmação do servidor.'}</p>
           </div>
         )}
+        {legacyEntry && (
+          <div className="alert alert-info" role="status" key={legacyEntry.id}>
+            <strong>Confirme o deslocamento da entrada pendente</strong>
+            <p>A hora salva em {new Date(legacyEntry.at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })} será mantida.</p>
+            <label htmlFor="legacy-carpool">Se veio de carro próprio, informe quem recebeu carona (ou escreva “ninguém”).</label>
+            <input id="legacy-carpool" className="form-input" maxLength={500} value={legacyCarpool} onChange={(event) => setLegacyCarpool(event.target.value)} />
+            <div className="flex gap-2">
+              {[false, true].map((ownCar) => (
+                <button key={String(ownCar)} type="button" className="btn btn-secondary btn-sm"
+                  disabled={ownCar && !legacyCarpool.trim()}
+                  onClick={async () => {
+                    try {
+                      await updateQueuedPunch(account, legacyEntry.id, { error: null, offline: true, commute: {
+                        veio_carro_proprio: ownCar, carona_observacao: ownCar ? legacyCarpool.trim() : null,
+                      } });
+                      setLegacyCarpool('');
+                    } catch { toast.error('Não foi possível atualizar a entrada pendente.'); }
+                  }}>{ownCar ? 'Vim de carro próprio' : 'Não vim de carro próprio'}</button>
+              ))}
+            </div>
+          </div>
+        )}
         {rejected.length > 0 && (
           <div className="alert alert-warning" role="status">
             <strong>Marcações aguardando revisão</strong>
             <ul>{rejected.map((event) => (
               <li key={event.id}>{PUNCH_STEPS.find((step) => step.field === event.field)?.label} em {new Date(event.at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}. {event.error}</li>
             ))}</ul>
-            <button type="button" className="btn btn-secondary btn-sm" disabled={offlineMode}
+            <button type="button" className="btn btn-secondary btn-sm" disabled={offlineMode || rejected.every((event) => event.reviewRequired)}
               onClick={() => retryQueuedPunches(account).catch(() => toast.error('Não foi possível tentar novamente.'))}>Tentar sincronizar</button>
           </div>
         )}

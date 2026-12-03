@@ -496,6 +496,21 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
         await db.exec('DELETE FROM registros_ponto');
       }
     });
+    await t.test('the revised policy preserves ordinary recent offline sync and replay', async () => {
+      await db.exec(await readFile(new URL('../migrations/20261203170000_punch_policy.sql', import.meta.url), 'utf8'));
+      await db.query("UPDATE funcionarios SET tipo_contrato='pj' WHERE id=$1", [employee]);
+      await as(employee, async () => {
+        const entry = (await db.query("SELECT clock_timestamp() - interval '3 hours' AS value")).rows[0].value;
+        const exit = (await db.query("SELECT clock_timestamp() - interval '1 hour' AS value")).rows[0].value;
+        const opened = await entryWithCommute(false, null, entry);
+        assert.equal(opened.registro.veio_carro_proprio, false);
+        const saved = await offline(exitId, 'saida', captureId, exit, { status: 'timeout' });
+        assert.equal(saved.registro.id, captureId);
+        const replay = await entryWithCommute(false, null, entry, location);
+        assert.equal(replay.registro.id, captureId);
+        assert.equal(replay.registro.entrada_localizacao.status, 'captured');
+      });
+    });
     await t.test('RLS isolates coordinates and direct writes remain forbidden', async () => {
       await db.query("INSERT INTO registros_ponto(funcionario_id,data,entrada,entrada_localizacao) VALUES($1,current_date,'08:00',$2)", [employee, location]);
       await as(other, async () => { assert.equal((await records()).length, 0); });

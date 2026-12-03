@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { createSecurityPolicy } from './scripts/security-policy.mjs';
+import { assertSupabasePublicKey } from './scripts/supabase-public-key.mjs';
 import { launchAssets } from './scripts/launch-assets.mjs';
 
 const base = process.env.VITE_BASE_PATH || '/';
@@ -10,6 +11,10 @@ export default defineConfig(({ mode }) => ({
   plugins: [react(), launchAssets({ baseUrl: loadEnv(mode, process.cwd(), 'VITE_').VITE_SITE_URL }), {
     name: 'production-security-policy',
     apply: 'build',
+    buildStart() {
+      const env = loadEnv(mode, process.cwd(), 'VITE_');
+      assertSupabasePublicKey(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY, { allowPreview: process.env.GITHUB_EVENT_NAME === 'pull_request' || (!process.env.CI && process.env.KAIRO_PREVIEW_BUILD === 'true') });
+    },
     transformIndexHtml() {
       const env = loadEnv(mode, process.cwd(), 'VITE_');
       return [{ tag: 'meta', attrs: {
