@@ -26,13 +26,12 @@ Deno.test("Edge authorization, quotas and side effects", async (t) => {
   let quota: unknown = { allowed: true, retry_after: 0 };
   let quotaError: unknown = null;
   let administrator = true;
-  let assuranceLevel = "aal2";
   let accessError: Error | null = null;
   const decision = { status: "aprovada", email_enviado_em: "2026-11-08T00:00:00Z" };
   const client = {
     rpc(name: string, args: { p_actor_id: string }) {
       if (name === "is_admin") {
-        return Promise.resolve({ data: administrator && assuranceLevel === "aal2", error: accessError });
+        return Promise.resolve({ data: administrator, error: accessError });
       }
       quotaCalls++;
       assert(args.p_actor_id === actorId, "Quota must use the verified actor");
@@ -68,11 +67,8 @@ Deno.test("Edge authorization, quotas and side effects", async (t) => {
       assert(effects === 0 && quotaCalls === 0, "Employee request touched protected services");
       administrator = true;
     });
-    await t.step(`function ${index}: requires AAL2 before calling any privileged service`, async () => {
-      assuranceLevel = "aal1";
+    await t.step(`function ${index}: denies access when the administrator check fails`, async () => {
       authenticated();
-      assert((await handler(req({}))).status === 403, "An admin session without MFA must be rejected");
-      assuranceLevel = "aal2";
       accessError = new Error("Authorization unavailable");
       assert((await handler(req({}))).status === 403, "Authorization errors must deny access");
       accessError = null;

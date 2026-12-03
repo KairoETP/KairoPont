@@ -67,8 +67,8 @@ Antes de disponibilizar um webhook de pagamento, valide a assinatura sobre o cor
 
 Referências: [RLS no Supabase](https://supabase.com/docs/guides/database/postgres/row-level-security), [permissões por coluna](https://supabase.com/docs/guides/database/postgres/column-level-security), [restrições de buckets](https://supabase.com/docs/guides/storage/buckets/creating-buckets).
 
-## Publicação das regras de ponto, fotos e MFA
+## Publicação das regras de ponto, fotos e autorização administrativa
 
 1. Publique a interface compatível com a declaração de deslocamento e a leitura autenticada das fotos. A tela recupera entradas antigas na fila, pede a declaração e preserva a hora original.
 2. Aplique as migrações de ponto e fotos. Os envios offline de até 96 horas são aceitos, e as marcações mais antigas ficam na fila para revisão administrativa. O bucket de fotos fica privado, com acesso pelo próprio funcionário ativo ou pela administração autorizada.
-3. Publique as funções de convite e e-mail de férias com a verificação de `is_admin()` e aplique a migração de MFA. O portal oferece cadastro do autenticador no primeiro login administrativo e solicita o código nas sessões seguintes. Confirme que os administradores operacionais cadastraram o autenticador e que conseguem recuperar o acesso.
+3. Publique as funções de convite e e-mail de férias com a verificação de `is_admin()` e aplique a migração de autorização administrativa. Confirme que administradores ativos conseguem entrar com e-mail e senha, executar as operações autorizadas e recuperar o acesso.

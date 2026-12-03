@@ -41,7 +41,7 @@ Robôs consultam `robots.txt` na raiz do domínio. O arquivo em `/KairoPont/robo
 
 - Registros de marca e software: materiais preparados, sem protocolo ou certificado do INPI. Exigem identificação, conferência, assinatura e pagamento nos sistemas oficiais. Ver [preparação para o INPI](REGISTROS_INPI.md).
 - A identidade jurídica e o contrato de cada implantação, as bases/prazos concretos de tratamento e as responsabilidades entre prestador e empregador precisam ser definidos antes de comercializar.
-- As pendências de segurança e operação do relatório anterior, como MFA, CAPTCHA e recuperação de backups, não são resolvidas por esta lista de marketing. Ver [teste de segurança](PENTEST_2026-11-10.md).
+- As pendências de segurança e operação do relatório anterior, como CAPTCHA e recuperação de backups, não são resolvidas por esta lista de marketing. Ver [teste de segurança](PENTEST_2026-11-10.md).
 - A adequação REP-P/controle oficial de jornada continua pendente por decisão do responsável. Os dados atuais não foram apagados nem migrados para outro sistema.
 
 Referência sobre cookies: [guia oficial da ANPD](https://www.gov.br/anpd/pt-br/centrais-de-conteudo/materiais-educativos-e-publicacoes/guia_orientativo_cookies_e_protecao_de_dados_pessoais).
