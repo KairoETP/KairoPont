@@ -18,6 +18,7 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
       CREATE SCHEMA private;
       GRANT USAGE ON SCHEMA public, auth TO anon, authenticated;
       CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+      CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT nullif(current_setting('request.jwt.claims',true),'')::jsonb$$;
       CREATE TABLE funcionarios(id uuid PRIMARY KEY, auth_id uuid UNIQUE, ativo boolean, role text, tipo_contrato text, escala_trabalho jsonb, data_admissao date);
       CREATE TABLE registros_ponto(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), funcionario_id uuid REFERENCES funcionarios,
         data date, entrada time, saida_almoco time, retorno_almoco time, saida time, saida_data date, turno_trabalhado text,
@@ -49,13 +50,24 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
     await db.exec(await readFile(new URL('../migrations/20261130172650_pj_lunch_waivers.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../migrations/20261201135217_automatic_pj_lunch.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../migrations/20261202150719_punch_commute.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../migrations/20261116215820_pj_projects.sql', import.meta.url), 'utf8'));
+    const roles = await readFile(new URL('../migrations/20261110175945_reject_null_employee_access.sql', import.meta.url), 'utf8');
+    await db.exec(roles.slice(
+      roles.indexOf('CREATE OR REPLACE FUNCTION public.admin_update_employee('),
+      roles.indexOf('CREATE OR REPLACE FUNCTION public.admin_update_employee_employment('),
+    ));
+    await db.exec(await readFile(new URL('../migrations/20261203170002_require_admin_mfa.sql', import.meta.url), 'utf8'));
     for (const [id, role, active] of [[employee, 'employee', true], [other, 'employee', true], [admin, 'admin', true], [inactive, 'employee', false]]) {
       await db.query('INSERT INTO funcionarios(id,auth_id,ativo,role,tipo_contrato) VALUES($1,$1,$2,$3,$4)', [id, active, role, 'pj']);
     }
-    async function as(actor, callback, role = 'authenticated') {
+    async function setActor(actor, aal = actor === admin ? 'aal2' : 'aal1') {
+      await db.query("SELECT set_config('request.jwt.claim.sub',$1,true), set_config('request.jwt.claims',$2,true)",
+        [actor || '', JSON.stringify(aal ? { aal } : {})]);
+    }
+    async function as(actor, callback, role = 'authenticated', aal = actor === admin ? 'aal2' : 'aal1') {
       await db.exec('BEGIN');
       try {
-        await db.query("SELECT set_config('request.jwt.claim.sub',$1,true)", [actor || '']);
+        await setActor(actor, aal);
         await db.exec(`SET LOCAL ROLE ${role}`);
         return await callback();
       } finally { await db.exec('ROLLBACK'); }
@@ -187,6 +199,25 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
       captureId, changes, 'Horários conferidos pela administração',
     ]);
 
+    await t.test('administrative RPCs reject a missing second factor even for an active admin', async () => {
+      const changeRole = () => db.query("SELECT admin_update_employee($1,true,'admin')", [employee]);
+      for (const call of [
+        changeRole,
+        () => editBoundaries({ entrada: '08:10' }),
+        () => decideLunchRequest(true),
+        () => db.query("SELECT salvar_contrato_pj(NULL,NULL,'Teste',NULL,NULL,NULL,ARRAY[]::uuid[])"),
+      ]) {
+        await as(admin, () => assert.rejects(call(), { code: '42501' }), 'authenticated', 'aal1');
+        await as(admin, () => assert.rejects(call(), { code: '42501' }), 'authenticated', null);
+        await as(employee, () => assert.rejects(call(), { code: '42501' }), 'authenticated', 'aal2');
+      }
+      await as(admin, async () => {
+        await changeRole();
+        const { rows } = await db.query('SELECT role FROM funcionarios WHERE id=$1', [employee]);
+        assert.equal(rows[0].role, 'admin');
+      });
+    });
+
     await t.test('boundary updates preserve precise meal punches and the other boundary', async () => {
       await as(admin, async () => {
         await db.exec('RESET ROLE');
@@ -270,9 +301,9 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
         assert.equal(replay.localizacao_finalizada, true);
         assert.equal((await records()).length, 1);
 
-        await db.query("SELECT set_config('request.jwt.claim.sub',$1,true)", [other]);
+        await setActor(other);
         assert.equal((await records()).length, 0);
-        await db.query("SELECT set_config('request.jwt.claim.sub',$1,true)", [admin]);
+        await setActor(admin);
         assert.equal((await records())[0].carona_observacao, 'Sim');
       });
     });
@@ -348,7 +379,7 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
         await assert.rejects(decideLunchRequest(true), /restrita a administradores/);
         await db.exec('ROLLBACK TO employee_review');
 
-        await db.query("SELECT set_config('request.jwt.claim.sub',$1,true)", [admin]);
+        await setActor(admin);
         assert.deepEqual((await db.query('SELECT justificativa FROM solicitacoes_almoco_pj')).rows, [{ justificativa: reason }]);
         await decideLunchRequest(true);
         await decideLunchRequest(true);
@@ -386,7 +417,7 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
         await db.exec('ROLLBACK TO blank_reason');
         assert.equal((await records())[0].saida, null);
         await exitWithLunchRequest(occurred, 'Sem almoço.');
-        await db.query("SELECT set_config('request.jwt.claim.sub',$1,true)", [admin]);
+        await setActor(admin);
         await decideLunchRequest(false);
         const refused = await lunchRequestRecord();
         assert.equal(refused.situacao_almoco_pj, 'recusada');
@@ -419,9 +450,9 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
     await t.test('a capture cannot cross employee, expiry or administrative correction boundaries', async () => {
       await as(employee, async () => {
         const id = await startCapture('entrada');
-        await db.query("SELECT set_config('request.jwt.claim.sub',$1,true)", [other]);
+        await setActor(other);
         assert.equal(await finishCapture(id, 'entrada'), null);
-        await db.query("SELECT set_config('request.jwt.claim.sub',$1,true)", [employee]);
+        await setActor(employee);
         assert.equal(await finishCapture(id, 'entrada', location, other), null);
         await db.exec('RESET ROLE');
         await db.exec("UPDATE registros_ponto SET entrada_localizacao = entrada_localizacao || jsonb_build_object('recorded_at', now() - interval '3 minutes')");
@@ -500,21 +531,41 @@ test('punch location is atomic, scoped to the employee and supports overnight sh
       await db.exec(await readFile(new URL('../migrations/20261203170000_punch_policy.sql', import.meta.url), 'utf8'));
       await db.query("UPDATE funcionarios SET tipo_contrato='pj' WHERE id=$1", [employee]);
       await as(employee, async () => {
-        const entry = (await db.query("SELECT clock_timestamp() - interval '3 hours' AS value")).rows[0].value;
-        const exit = (await db.query("SELECT clock_timestamp() - interval '1 hour' AS value")).rows[0].value;
+        const entry = (await db.query("SELECT clock_timestamp() - interval '95 hours' AS value")).rows[0].value;
+        const exit = (await db.query("SELECT clock_timestamp() - interval '93 hours' AS value")).rows[0].value;
         const opened = await entryWithCommute(false, null, entry);
         assert.equal(opened.registro.veio_carro_proprio, false);
         const saved = await offline(exitId, 'saida', captureId, exit, { status: 'timeout' });
         assert.equal(saved.registro.id, captureId);
-        const replay = await entryWithCommute(false, null, entry, location);
+        const expiredTime = (await db.query("SELECT clock_timestamp() - interval '97 hours' AS value")).rows[0].value;
+        const replay = await offline(captureId, 'entrada', captureId, expiredTime, location);
         assert.equal(replay.registro.id, captureId);
+        assert.equal(replay.registro.entrada, opened.registro.entrada);
+        assert.equal(replay.registro.veio_carro_proprio, false);
         assert.equal(replay.registro.entrada_localizacao.status, 'captured');
       });
+    });
+    await t.test('new offline marks expire and all employee entry APIs require a declaration', async () => {
+      const expiredTime = (await db.query("SELECT clock_timestamp() - interval '97 hours' AS value")).rows[0].value;
+      const expired = { code: '22023', detail: 'offline_sync_window_expired' };
+      const requiresCommute = { code: '22023', detail: 'commute_required' };
+      for (const attempt of [
+        () => db.query("SELECT registrar_ponto($1,'entrada')", [employee]),
+        () => punch(employee, 'entrada'),
+        () => startCapture('entrada'),
+        () => offline(captureId, 'entrada', captureId, null),
+      ]) await as(employee, () => assert.rejects(attempt(), requiresCommute));
+      await as(employee, () => assert.rejects(entryWithCommute(false, null, expiredTime), expired));
+      await as(employee, () => assert.rejects(offline(exitId, 'saida', captureId, expiredTime), expired));
+      await as(employee, () => assert.rejects(entryWithCommute(true, ' \t '), { code: '22023' }));
+      await as(employee, () => assert.rejects(entryWithCommute(null, null), { code: '22023' }));
+      assert.equal((await records()).length, 0);
     });
     await t.test('RLS isolates coordinates and direct writes remain forbidden', async () => {
       await db.query("INSERT INTO registros_ponto(funcionario_id,data,entrada,entrada_localizacao) VALUES($1,current_date,'08:00',$2)", [employee, location]);
       await as(other, async () => { assert.equal((await records()).length, 0); });
       await as(inactive, async () => { assert.equal((await records()).length, 0); });
+      await as(admin, async () => { assert.equal((await records()).length, 0); }, 'authenticated', 'aal1');
       await as(admin, async () => { assert.equal((await records()).length, 1); });
       await as(employee, () => assert.rejects(db.query("UPDATE registros_ponto SET entrada_localizacao='{}'"), /permission denied/));
     });

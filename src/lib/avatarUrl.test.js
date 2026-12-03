@@ -13,6 +13,8 @@ test('managed avatar URLs allow only images in this project public photo bucket'
 test('cleanup derives a path only for the employee’s own managed avatar', () => {
   const owner = '10000000-0000-0000-0000-000000000001';
   assert.equal(managedAvatarPath(project + path + '?t=1794320000000', project, owner), `${owner}/foto.jpg`);
+  assert.equal(managedAvatarPath(`${owner}/foto.jpg`, project, owner), `${owner}/foto.jpg`);
+  assert.equal(managedAvatarPath(`${owner}/../foto.jpg`, project, owner), null);
   assert.equal(managedAvatarPath(project + path, project, '10000000-0000-0000-0000-000000000002'), null);
 });
 

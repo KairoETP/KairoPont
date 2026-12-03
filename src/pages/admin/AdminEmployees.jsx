@@ -781,7 +781,7 @@ export default function AdminEmployees() {
           {matchingEmployees.sort((a, b) => nameSort === 'asc' ? a.nome.localeCompare(b.nome, 'pt-BR', { sensitivity: 'base' }) : b.nome.localeCompare(a.nome, 'pt-BR', { sensitivity: 'base' })).map((emp) => (
             <article className="employee-select-card" key={emp.id}>
               <button className="employee-select-main" onClick={() => openEmployee(emp)} aria-label={`Abrir informações de ${emp.nome}`}>
-                <Avatar src={emp.foto_url} name={emp.nome} />
+                <Avatar src={emp.foto_url} employeeId={emp.id} name={emp.nome} />
                 <span className="employee-select-copy"><strong>{emp.nome}</strong><small>{emp.cargo} · {emp.email}</small></span>
                 <span className="employee-select-cpf">{formatEmployeeDocument(emp.cpf)}</span>
                 <Badge variant="info">{emp.tipo_contrato === 'pj' ? 'PJ' : 'CLT'}</Badge>
@@ -802,7 +802,7 @@ export default function AdminEmployees() {
         <>
           <div className="employee-section-heading"><div><h3>Cadastro do funcionário</h3></div><button type="button" className="btn btn-secondary" disabled={editingEmployee || savingEmployment} aria-expanded={editingEmployee} aria-controls="employee-registration-editor" onClick={() => { setEmployeeForm(formFromEmployee(selectedEmp)); setEditingEmployee(true); }}>Editar cadastro</button></div>
           <section className="employee-profile-card">
-            <Avatar src={selectedEmp.foto_url} name={selectedEmp.nome} size="lg" />
+            <Avatar src={selectedEmp.foto_url} employeeId={selectedEmp.id} name={selectedEmp.nome} size="lg" />
             <div className="employee-profile-heading"><h3>{selectedEmp.nome}</h3><p>{selectedEmp.email}</p></div>
             <Badge variant={selectedEmp.ativo ? 'success' : 'neutral'}>{selectedEmp.ativo ? 'Ativo' : 'Inativo'}</Badge>
             <div className="employee-profile-fields">

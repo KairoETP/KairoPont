@@ -54,6 +54,10 @@ Deno.serve(async (req) => {
   try {
     const { data: ctx, error: authError } = await createSupabaseContext(req, { auth: "user" });
     if (authError || !ctx?.userClaims?.id) return response({ error: "Sessão inválida." }, 401);
+    const { data: allowed, error: accessError } = await ctx.supabase.rpc("is_admin");
+    if (accessError || allowed !== true) {
+      return response({ error: "Somente um administrador ativo com autenticação em duas etapas pode criar contas." }, 403);
+    }
     const { data: admin, error: adminError } = await ctx.supabase
       .from("funcionarios")
       .select("id")

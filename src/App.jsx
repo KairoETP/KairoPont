@@ -7,6 +7,7 @@ import { Spinner } from './components/ui';
 import PageMetadata from './components/PageMetadata';
 
 const LoginPage = lazy(() => import('./pages/LoginPage'));
+const AdminMfa = lazy(() => import('./components/AdminMfa'));
 const PunchPage = lazy(() => import('./pages/PunchPage'));
 const HistoryPage = lazy(() => import('./pages/HistoryPage'));
 const DocumentsPage = lazy(() => import('./pages/DocumentsPage'));
@@ -53,6 +54,16 @@ function ProfileLoadError() {
   );
 }
 
+// This controls presentation only. Database and Edge Functions enforce AAL2.
+function hasSecondFactor(session) {
+  try {
+    const payload = session.access_token.split('.')[1];
+    return JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))).aal === 'aal2';
+  } catch {
+    return false;
+  }
+}
+
 function PrivateRoute({ children, requireAdmin = false, requireSupport = false, requireClt = false, allowOfflinePunch = false }) {
   const { session, profile, loading, sessionUnavailable, restoreSession, signOut, offlinePunchProfile } = useAuth();
   const location = useLocation();
@@ -95,6 +106,10 @@ function PrivateRoute({ children, requireAdmin = false, requireSupport = false, 
 
   if (requireClt && profile?.role !== 'admin' && profile?.tipo_contrato !== 'clt') {
     return <Navigate to="/ponto" replace />;
+  }
+
+  if (profile.role === 'admin' && !hasSecondFactor(session)) {
+    return <AdminMfa key={session.user.id} onSignOut={signOut} />;
   }
 
   return <Layout>{children}</Layout>;

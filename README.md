@@ -48,7 +48,7 @@ A entrada e a saída são salvas no aparelho enquanto o navegador busca a locali
 
 ### Modo offline
 
-Entre na conta com conexão neste aparelho para preparar o acesso offline. A tela de ponto guarda as marcações no navegador e mostra quais ainda aguardam envio. Quando a internet volta, o app envia a fila automaticamente enquanto está aberto. Se estiver fechado, o envio retoma ao reabri-lo. A sincronização conserva a hora indicada pelo aparelho e registra na auditoria a hora de recebimento pelo servidor. O servidor valida a sequência e evita duplicidades. Conflitos ficam visíveis na tela para nova tentativa. Limpar os dados do site pode apagar as marcações que ainda estão no aparelho.
+Entre na conta com conexão neste aparelho para preparar o acesso offline. A tela de ponto guarda as marcações no navegador e mostra quais ainda aguardam envio. Quando a internet volta, o app envia a fila automaticamente enquanto está aberto. Se estiver fechado, o envio retoma ao reabri-lo. A sincronização conserva a hora indicada pelo aparelho e registra na auditoria a hora de recebimento pelo servidor. O servidor valida a sequência, exige a declaração de deslocamento na entrada e aceita novas marcações offline por até 96 horas. Marcações vencidas devem ser encaminhadas à administração. Conflitos ficam visíveis na tela para nova tentativa. Limpar os dados do site pode apagar as marcações que ainda estão no aparelho.
 
 Antes de publicar o frontend, aplique as migrações de localização e sincronização, incluindo `20261112113641_async_punch_location.sql` e `20261112115139_offline_punch_sync.sql`. A captura e o modo offline usam HTTPS (ou localhost em desenvolvimento). As coordenadas são informadas pelo dispositivo.
 
@@ -79,12 +79,12 @@ O cadastro cria perfis de funcionário. A atribuição do papel de administrador
 ## Privacidade e situação atual
 
 - As políticas RLS limitam funcionários aos próprios dados; ações administrativas exigem perfil de administrador.
-- O bucket `documentos` é privado. O bucket de fotos de perfil é público para exibir avatares.
+- Os buckets de documentos e de fotos de perfil são privados. As fotos são acessíveis ao próprio funcionário ativo e a administradores com autenticação em duas etapas.
 - A tela e o servidor validam os tipos e os limites de arquivo: documentos de até 10 MB e fotos de até 5 MB. A migração de segurança aplica essas restrições; `npm run configure:storage` permite reaplicá-las. Forneça `SUPABASE_SERVICE_ROLE_KEY` apenas no ambiente local seguro do terminal.
 - Convites e e-mails de férias têm cotas persistentes por administrador e por projeto, com bloqueio antes de chamar os provedores. Perfil e notificações permitem alterar somente os campos autorizados no banco.
 - O acesso é feito com e-mail e senha, com seleção do vínculo CLT/PJ validada contra o cadastro do funcionário. Administradores podem usar qualquer opção. O CPF é solicitado no cadastro e usado para identificar o funcionário, não para entrar.
 
-O site está publicado. A URL padrão do Supabase Auth e o endereço permitido para redefinição de senha usam `https://kairoetp.github.io/KairoPont/` e `https://kairoetp.github.io/KairoPont/definir-senha`. Antes do uso operacional, revise as credenciais da conta administrativa de teste e confirme a entrega de e-mails do Auth. Os limites e tipos do Storage foram aplicados ao ambiente atual em 8 de novembro de 2026.
+O site está publicado. A URL padrão do Supabase Auth e o endereço permitido para redefinição de senha usam `https://kairoetp.github.io/KairoPont/` e `https://kairoetp.github.io/KairoPont/definir-senha`. Contas administrativas precisam cadastrar um aplicativo autenticador no portal e confirmar o segundo fator ao iniciar uma sessão administrativa. Antes do uso operacional, confirme a entrega de e-mails do Auth. Os limites e tipos do Storage foram aplicados ao ambiente atual em 8 de novembro de 2026.
 
 ## Desenvolvimento local
 

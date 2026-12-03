@@ -116,7 +116,7 @@ A tela aceita PDF, JPEG, PNG e WebP e informa limite de 10 MB. A configuração 
 
 O arquivo é enviado antes dos metadados do documento. Se a gravação dos metadados falhar após o envio, o código atual pode deixar um arquivo sem referência na tabela; não há compensação automática que remova esse arquivo.
 
-O bucket fotos-funcionarios é público porque a interface usa URLs públicas para avatares. Não armazene documentos ou imagens sensíveis nesse bucket. Os documentos médicos pertencem ao bucket privado documentos.
+O bucket fotos-funcionarios é privado. O app baixa os avatares com a sessão do próprio funcionário ativo ou de um administrador com segundo fator. Não armazene documentos ou imagens sensíveis nesse bucket. Os documentos médicos pertencem ao bucket privado documentos.
 
 ## Segurança e papéis
 
@@ -178,7 +178,7 @@ As migrações devem ser aplicadas nesta ordem:
 24. supabase/migrations/20261030181845_habitual_employee_schedules.sql
 25. supabase/migrations/20261030182814_standard_eight_hour_workdays.sql
 
-O projeto KairoPont registra as migrações listadas, com os buckets documentos (privado) e fotos-funcionarios (público). Não reaplique nem resete o banco de produção para seguir este guia.
+O projeto KairoPont registra as migrações listadas, com os buckets documentos (privado) e fotos-funcionarios (privado). Não reaplique nem resete o banco de produção para seguir este guia.
 
 As solicitações guardam separadamente o último dia de férias e a data de retorno ao trabalho. Os registros anteriores foram preservados convertendo o antigo último dia em retorno no dia seguinte; pedidos novos usam saída e retorno explícitos.
 
@@ -209,7 +209,7 @@ A URL pública da aplicação é https://kairoetp.github.io/KairoPont/. O README
 
 Revisão atualizada em 5 de novembro de 2026. Confirme os itens abaixo antes de usar a aplicação com dados reais; os estados de serviços externos podem mudar sem alteração no repositório.
 
-1. **Storage — pendente:** os buckets precisam receber limites e MIME types no servidor. Execute `npm run configure:storage` com `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` fornecidos somente no ambiente local seguro. O script mantém documentos privados (10 MB; PDF, JPEG, PNG ou WebP) e fotos públicas (5 MB; JPEG, PNG ou WebP). A chave privilegiada não deve ir para arquivos `.env` do Vite nem para o Git.
+1. **Storage — pendente:** os buckets precisam receber limites e MIME types no servidor. Execute `npm run configure:storage` com `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` fornecidos somente no ambiente local seguro. O script mantém documentos privados (10 MB; PDF, JPEG, PNG ou WebP) e fotos privadas (5 MB; JPEG, PNG ou WebP). A chave privilegiada não deve ir para arquivos `.env` do Vite nem para o Git.
 2. **Proteção de senhas — pendente de configuração:** habilite no Supabase Auth a proteção contra senhas comprometidas e revise as regras de força de senha.
 3. **Conta administrativa de teste:** uma conta de teste foi provisionada em 7 de outubro de 2026. Troque ou remova suas credenciais antes de usar a aplicação com dados reais.
 4. **Convites e e-mail:** confira SMTP e URLs do Supabase Auth e configure `RESEND_API_KEY` e `FERIAS_EMAIL_FROM` como secrets da Edge Function.

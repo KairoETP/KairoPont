@@ -11,7 +11,7 @@ Verificado em 8 de novembro de 2026 no projeto Supabase KairoPont. A migração 
 | Limite de requisições | Convites e e-mails de férias usam contadores atômicos no PostgreSQL, compartilhados entre todos os processos. A chamada ao provedor só ocorre após autenticação, autorização e liberação da cota. |
 | Mass assignment | O banco permite editar somente `nome`, `cargo` e `foto_url` no perfil e `lida_em` nas notificações. Papel, status, identidade e vínculo usam rotinas administrativas com validação no servidor. Novos usuários recebem o papel `employee`, independentemente de seus metadados. |
 | Webhooks | O projeto não possui webhook de pagamento nem integração de cobrança. O serviço de e-mail de férias exige um administrador ativo e consulta a decisão gravada no banco. Uma decisão com envio já registrado retorna sem reenviar. |
-| Banco aberto | As nove tabelas de negócio têm RLS. Acesso anônimo foi revogado, convites são exclusivos do servidor e os contadores ficam no schema privado. Documentos são privados; avatares continuam públicos conforme o desenho atual. |
+| Banco aberto | As nove tabelas de negócio têm RLS. Acesso anônimo foi revogado, convites são exclusivos do servidor e os contadores ficam no schema privado. Na revisão de 8 de novembro, os documentos já estavam privados e os avatares ainda eram públicos. |
 
 O ambiente publicado não faz chamadas a modelos de IA. Os serviços externos sujeitos às cotas publicadas são os convites do Supabase Auth e os e-mails do Resend. O [suporte com IA](SUPORTE.md) está preparado apenas no projeto local, com ativação desabilitada e sem publicação.
 
@@ -57,7 +57,7 @@ O verificador do Supabase continua indicando proteção contra senhas vazadas de
 
 Os avisos sobre funções `SECURITY DEFINER` autenticadas correspondem às rotinas que precisam executar operações controladas; as verificações de administrador ativo ou de propriedade foram revisadas e testadas. As tabelas de convites e contadores ficam sem políticas de cliente de propósito, para negar acesso.
 
-MFA, recuperação de backups, revisão da conta administrativa de teste e preparação de implantações para clientes continuam no checklist de [Comercialização e operação](COMERCIALIZACAO.md).
+Recuperação de backups e preparação de implantações para clientes continuam no checklist de [Comercialização e operação](COMERCIALIZACAO.md).
 
 ## Ao adicionar pagamentos ou IA
 
@@ -67,8 +67,8 @@ Antes de disponibilizar um webhook de pagamento, valide a assinatura sobre o cor
 
 Referências: [RLS no Supabase](https://supabase.com/docs/guides/database/postgres/row-level-security), [permissões por coluna](https://supabase.com/docs/guides/database/postgres/column-level-security), [restrições de buckets](https://supabase.com/docs/guides/storage/buckets/creating-buckets).
 
-## Publicação em duas etapas
+## Publicação das regras de ponto, fotos e MFA
 
-1. Publique a interface compatível antes de aplicar as novas políticas. A tela recupera entradas antigas na fila, pede a confirmação de deslocamento e preserva a hora original. O modo offline guarda marcações de mais de 96 horas para revisão administrativa.
-2. Depois de conferir a publicação, aplique as migrações de ponto e de acesso às fotos. Use a API de Storage para tornar privado o bucket de avatares. A função de suporte exige a configuração explícita de `SUPPORT_EMAIL_ENABLED=true` e de um destinatário de suporte da instalação; os chamados ficam no painel mesmo sem envio.
-3. Administradores ativos podem cadastrar o aplicativo autenticador em **Meu perfil**. A inscrição não muda as permissões atuais. Antes de exigir segundo fator no servidor, confirme o cadastro dos administradores, o acesso com uma sessão em segundo fator e um procedimento de recuperação. Não aplique a exigência enquanto houver risco de bloqueio.
+1. Publique a interface compatível com a declaração de deslocamento e a leitura autenticada das fotos. A tela recupera entradas antigas na fila, pede a declaração e preserva a hora original.
+2. Aplique as migrações de ponto e fotos. Os envios offline de até 96 horas são aceitos, e as marcações mais antigas ficam na fila para revisão administrativa. O bucket de fotos fica privado, com acesso pelo próprio funcionário ativo ou pela administração autorizada.
+3. Publique as funções de convite e e-mail de férias com a verificação de `is_admin()` e aplique a migração de MFA. O portal oferece cadastro do autenticador no primeiro login administrativo e solicita o código nas sessões seguintes. Confirme que os administradores operacionais cadastraram o autenticador e que conseguem recuperar o acesso.

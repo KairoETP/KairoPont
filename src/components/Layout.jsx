@@ -163,6 +163,7 @@ export default function Layout({ children, offlineProfile }) {
         <div className="sidebar-user">
           <Avatar
             src={profile?.foto_url}
+            employeeId={profile?.id}
             name={profile?.nome}
             size="sm"
           />

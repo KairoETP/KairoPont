@@ -1,5 +1,5 @@
 import { useState, useEffect, useId, useRef } from 'react';
-import { avatarObjectPath } from '../lib/avatarUrl';
+import { managedAvatarPath } from '../lib/avatarUrl';
 import { supabase } from '../lib/supabase';
 
 function DialogFrame({ onClose, titleId, size, children }) {
@@ -103,11 +103,12 @@ export function EmptyState({ icon = '📋', title, text, action }) {
   );
 }
 
-export function Avatar({ src, name, size = 'md' }) {
-  const path = avatarObjectPath(src, import.meta.env.VITE_SUPABASE_URL);
+export function Avatar({ src, employeeId, name, size = 'md' }) {
+  const path = managedAvatarPath(src, import.meta.env.VITE_SUPABASE_URL, employeeId);
   const [image, setImage] = useState(null);
   const imageUrl = image?.path === path ? image.url : null;
   useEffect(() => {
+    setImage(null);
     if (!path) return;
     let mounted = true;
     let objectUrl;

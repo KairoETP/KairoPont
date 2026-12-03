@@ -26,10 +26,10 @@ Deno.serve(async (req) => {
   try {
     const { data: ctx, error: authError } = await createSupabaseContext(req, { auth: "user" });
     if (authError || !ctx?.userClaims?.id) return reply({ error: "Sessão inválida." }, 401);
-    const { data: admin, error: adminError } = await ctx.supabase
-      .from("funcionarios").select("id").eq("auth_id", ctx.userClaims.id)
-      .eq("role", "admin").eq("ativo", true).maybeSingle();
-    if (adminError || !admin) return reply({ error: "Somente um administrador ativo pode enviar este e-mail." }, 403);
+    const { data: allowed, error: accessError } = await ctx.supabase.rpc("is_admin");
+    if (accessError || allowed !== true) {
+      return reply({ error: "Somente um administrador ativo com autenticação em duas etapas pode enviar este e-mail." }, 403);
+    }
 
     const limited = await enforceRateLimit(ctx.supabaseAdmin, "vacation-decision-email", ctx.userClaims.id, reply);
     if (limited) return limited;

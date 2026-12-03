@@ -77,10 +77,9 @@ export default function ProfilePage() {
       if (uploadError) throw uploadError;
       uploaded = true;
 
-      const { data: { publicUrl } } = bucket.getPublicUrl(fileName);
       const update = supabase
         .from('funcionarios')
-        .update({ foto_url: publicUrl })
+        .update({ foto_url: fileName })
         .eq('id', profile.id);
       const { data, error: profileError } = await (profile.foto_url == null
         ? update.is('foto_url', null)
@@ -129,7 +128,7 @@ export default function ProfilePage() {
       <div className="card mb-6">
         <div className="flex gap-4" style={{ alignItems: 'center' }}>
           <div style={{ position: 'relative' }}>
-            <Avatar src={profile.foto_url} name={profile.nome} size="xl" />
+            <Avatar src={profile.foto_url} employeeId={profile.id} name={profile.nome} size="xl" />
             <label
               className="profile-photo-upload"
               title="Alterar foto de perfil"

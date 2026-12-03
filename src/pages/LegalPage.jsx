@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import LegalLinks from '../components/LegalLinks';
 import { CONTACT_EMAIL, SITE_OWNER } from '../../shared/site.mjs';
 
-const lastUpdated = '12 de novembro de 2026';
+const lastUpdated = '3 de dezembro de 2026';
 
 function PrivacyPolicy() {
   return (
@@ -33,7 +33,7 @@ function PrivacyPolicy() {
       <h2>Compartilhamento e segurança</h2>
       <p>Os links de localização abrem o Google Maps somente quando você clica em “Ver no mapa”; nesse momento, as coordenadas são enviadas ao serviço de mapas. Nenhum mapa externo é carregado automaticamente na consulta dos registros.</p>
       <p>Quando a ajuda por IA estiver habilitada, a dúvida enviada pode ser processada pela OpenAI junto das orientações públicas do produto. A aplicação remove padrões comuns de e-mail, telefone e CPF do texto enviado ao modelo e encaminha temas sensíveis para atendimento humano. Registros de ponto, documentos e dados cadastrais não são consultados pela IA. Os chamados ficam acessíveis somente às contas autorizadas. Ao enviar um pedido de suporte, a mensagem, o nome e o e-mail de cadastro podem ser enviados à caixa de suporte da Kairo, com o protocolo e um link para o portal, para permitir a resposta por e-mail.</p>
-      <p>Os registros de funcionários são limitados por regras de acesso no banco: funcionários consultam os próprios dados e administradores autorizados gerenciam os registros necessários à operação. Documentos enviados ficam em armazenamento privado; fotos de perfil são públicas, como explicado acima. As chaves privilegiadas do banco não são usadas no navegador. O sistema aplica controles técnicos, mas nenhum serviço conectado à internet pode prometer risco zero.</p>
+      <p>Os registros de funcionários são limitados por regras de acesso no banco: funcionários consultam os próprios dados e administradores autorizados gerenciam os registros necessários à operação. Documentos e fotos de perfil ficam em armazenamento privado. Cada funcionário pode acessar a própria foto, e a administração pode consultá-la com autenticação em duas etapas. As chaves privilegiadas do banco não são usadas no navegador. O sistema aplica controles técnicos, mas nenhum serviço conectado à internet pode prometer risco zero.</p>
 
       <h2>Cookies e armazenamento no navegador</h2>
       <p>O aplicativo não usa cookies de publicidade ou de analytics. O navegador guarda a sessão de acesso, preferências de interface e os dados necessários para o ponto offline. O aparelho mantém os registros recentes da jornada e as marcações que ainda aguardam envio, incluindo a localização quando capturada. Esses dados ficam no navegador usado para registrar o ponto.</p>
@@ -66,7 +66,7 @@ function TermsOfUse() {
       <p>A <Link to="/suporte">central de ajuda</Link> reúne orientações de uso. Quando habilitado, o suporte permite abrir e acompanhar chamados pelo portal. A ajuda automática é limitada aos temas publicados; correções de jornada, férias e solicitações sobre dados pessoais dependem da equipe. A disponibilidade da base de ajuda não implica atendimento humano imediato.</p>
 
       <h2>Disponibilidade e mudanças</h2>
-      <p>Recursos podem ser ajustados para manter a operação e a segurança do sistema. O acesso inicial e o envio ao servidor exigem internet. Após entrar na conta com conexão, o ponto pode ser registrado offline no mesmo aparelho. O app envia as marcações pendentes quando está aberto e a conexão está disponível.</p>
+      <p>Recursos podem ser ajustados para manter a operação e a segurança do sistema. O acesso inicial e o envio ao servidor exigem internet. Após entrar na conta com conexão, o ponto pode ser registrado offline no mesmo aparelho. O app envia as marcações pendentes quando está aberto e a conexão está disponível. Marcações offline com mais de 96 horas precisam de revisão pela administração.</p>
 
       <h2>Condições de contratação</h2>
       <p>O responsável pelo projeto é {SITE_OWNER}. Contato: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>

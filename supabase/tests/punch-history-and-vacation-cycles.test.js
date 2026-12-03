@@ -19,7 +19,7 @@ test('contract history, vacation reconciliation and avatar policies preserve exi
     await db.exec('BEGIN');
     try {
       await db.query("SELECT set_config('request.jwt.claim.sub', $1, true)", [id]);
-      await db.exec('SET LOCAL ROLE authenticated');
+      await db.exec(id ? 'SET LOCAL ROLE authenticated' : 'SET LOCAL ROLE anon');
       await run();
     } finally {
       await db.exec('ROLLBACK');
@@ -30,7 +30,7 @@ test('contract history, vacation reconciliation and avatar policies preserve exi
     await db.exec(`
       CREATE ROLE anon; CREATE ROLE authenticated;
       CREATE SCHEMA auth; CREATE SCHEMA private; CREATE SCHEMA storage;
-      GRANT USAGE ON SCHEMA auth, storage TO authenticated;
+      GRANT USAGE ON SCHEMA auth, storage TO authenticated, anon;
       CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
         SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
       $$;
@@ -53,9 +53,12 @@ test('contract history, vacation reconciliation and avatar policies preserve exi
         SELECT string_to_array(name, '/')
       $$;
       CREATE TABLE storage.objects (bucket_id text, name text, PRIMARY KEY(bucket_id, name));
+      CREATE TABLE storage.buckets (id text PRIMARY KEY, public boolean NOT NULL);
+      INSERT INTO storage.buckets VALUES ('fotos-funcionarios', true), ('documentos', false);
       ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
-      CREATE POLICY public_avatars ON storage.objects FOR SELECT TO authenticated USING (bucket_id = 'fotos-funcionarios');
-      GRANT SELECT, DELETE ON storage.objects TO authenticated;
+      CREATE POLICY "Fotos públicas" ON storage.objects FOR SELECT USING (bucket_id = 'fotos-funcionarios');
+      GRANT SELECT ON storage.objects TO authenticated, anon;
+      GRANT DELETE ON storage.objects TO authenticated;
       GRANT SELECT ON public.funcionarios TO authenticated;
     `);
     const vacationSchema = await migration('20261007162427_vacation_requests_employee_schedule');
@@ -129,12 +132,20 @@ test('contract history, vacation reconciliation and avatar policies preserve exi
     });
 
     await t.test('only the owner can delete a retired avatar, and the current avatar stays', async () => {
+      await db.exec(await migration('20261203170001_avatar_access'));
+      await db.exec(await migration('20261203170003_keep_employee_photos_private'));
+      assert.equal((await db.query("SELECT public FROM storage.buckets WHERE id='fotos-funcionarios'")).rows[0].public, false);
+      const read = () => db.query('SELECT name FROM storage.objects ORDER BY name').then(({ rows }) => rows.map(({ name }) => name));
+      await as(null, async () => assert.deepEqual(await read(), []));
+      await as(employee, async () => assert.deepEqual(await read(), [replacementPath, employeePath]));
+      await as(colleague, async () => assert.deepEqual(await read(), [colleaguePath]));
+      await as(administrator, async () => assert.deepEqual(await read(), [replacementPath, employeePath, colleaguePath]));
       const remove = (path) => db.query('DELETE FROM storage.objects WHERE name=$1 RETURNING name', [path]);
       await as(employee, async () => {
         assert.deepEqual((await remove(employeePath)).rows, []);
         assert.deepEqual((await remove(colleaguePath)).rows, []);
       });
-      await db.query('UPDATE public.funcionarios SET foto_url=$2 WHERE id=$1', [employee, profilePhoto(replacementPath)]);
+      await db.query('UPDATE public.funcionarios SET foto_url=$2 WHERE id=$1', [employee, replacementPath]);
       await as(employee, async () => {
         assert.deepEqual((await remove(employeePath)).rows, [{ name: employeePath }]);
         assert.deepEqual((await remove(replacementPath)).rows, []);
