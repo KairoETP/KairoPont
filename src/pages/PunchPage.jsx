@@ -35,6 +35,23 @@ function timestampForClock(date, clock, referenceClock) {
   return timestamp < reference ? timestamp + 86400000 : timestamp;
 }
 
+function CarpoolChoice({ name, legend, value, onChange, disabled }) {
+  return (
+    <fieldset className="punch-carpool-choice" disabled={disabled}>
+      <legend>{legend}</legend>
+      <div className="flex gap-3">
+        {['Sim', 'Não'].map((answer) => (
+          <label key={answer}>
+            <input type="radio" name={name} value={answer} checked={value === answer}
+              onChange={() => onChange(answer)} />
+            {answer}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 export default function PunchPage() {
   const { profile: liveProfile, offlinePunchProfile, online } = useAuth();
   const profile = offlinePunchProfile ?? liveProfile;
@@ -171,8 +188,8 @@ export default function PunchPage() {
   const showCommute = punchSteps[nextStepIndex]?.field === 'entrada' && profile?.ativo;
   const commuteKey = `${account}:${todayDate}`;
   const ownCar = commuteDraft?.key === commuteKey;
-  const carpoolNote = ownCar ? commuteDraft.note.trim() : '';
-  const needsCarpoolNote = showCommute && ownCar && !carpoolNote;
+  const carpoolAnswer = ownCar ? commuteDraft.answer : null;
+  const needsCarpoolAnswer = showCommute && ownCar && !carpoolAnswer;
   const lunchStatus = todayRecord?.situacao_almoco_pj;
   const showLunchRequest = isPjShift && Boolean(todayRecord?.entrada) && !isComplete
     && !todayRecord.saida_almoco && !todayRecord.retorno_almoco && !lunchStatus;
@@ -193,7 +210,7 @@ export default function PunchPage() {
 
   const handlePunch = async (fieldOverride = null) => {
     if (!account || !state || !profile.ativo || isComplete || punchInFlight.current || punching || cooldown || waitingForLunchReturn) return;
-    if (needsCarpoolNote || (lunchDraft && !lunchReason)) return;
+    if (needsCarpoolAnswer || (lunchDraft && !lunchReason)) return;
     punchInFlight.current = true;
 
     // Prevenção de clique duplo
@@ -217,7 +234,7 @@ export default function PunchPage() {
         offline: offlineMode || !navigator.onLine,
         locationDeadline: collectLocation ? at.getTime() + PUNCH_LOCATION_TIMEOUT_MS : null,
         ...(step.field === 'entrada' && {
-          commute: { veio_carro_proprio: ownCar, carona_observacao: ownCar ? carpoolNote : null },
+          commute: { veio_carro_proprio: ownCar, carona_observacao: carpoolAnswer },
         }),
         ...(step.field === 'saida' && lunchReason && { pjLunchReason: lunchReason }),
       }, profile);
@@ -300,16 +317,16 @@ export default function PunchPage() {
           <div className="alert alert-info" role="status" key={legacyEntry.id}>
             <strong>Confirme o deslocamento da entrada pendente</strong>
             <p>A hora salva em {new Date(legacyEntry.at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })} será mantida.</p>
-            <label htmlFor="legacy-carpool">Se veio de carro próprio, informe quem recebeu carona (ou escreva “ninguém”).</label>
-            <input id="legacy-carpool" className="form-input" maxLength={500} value={legacyCarpool} onChange={(event) => setLegacyCarpool(event.target.value)} />
+            <CarpoolChoice name="legacy-carpool" legend="Se veio de carro próprio, trouxe alguém de carona?"
+              value={legacyCarpool} onChange={setLegacyCarpool} />
             <div className="flex gap-2">
               {[false, true].map((ownCar) => (
                 <button key={String(ownCar)} type="button" className="btn btn-secondary btn-sm"
-                  disabled={ownCar && !legacyCarpool.trim()}
+                  disabled={ownCar && !legacyCarpool}
                   onClick={async () => {
                     try {
                       await updateQueuedPunch(account, legacyEntry.id, { error: null, offline: true, commute: {
-                        veio_carro_proprio: ownCar, carona_observacao: ownCar ? legacyCarpool.trim() : null,
+                        veio_carro_proprio: ownCar, carona_observacao: ownCar ? legacyCarpool : null,
                       } });
                       setLegacyCarpool('');
                     } catch { toast.error('Não foi possível atualizar a entrada pendente.'); }
@@ -343,17 +360,13 @@ export default function PunchPage() {
           <div className="card punch-extra-fields">
             <label className="punch-checkbox">
               <input type="checkbox" checked={ownCar} disabled={punching}
-                onChange={(event) => setCommuteDraft(event.target.checked ? { key: commuteKey, note: '' } : null)} />
+                onChange={(event) => setCommuteDraft(event.target.checked ? { key: commuteKey, answer: '' } : null)} />
               Vim de carro próprio
             </label>
             {ownCar && (
-              <div className="form-group">
-                <label htmlFor="punch-carpool-note">Trouxe alguém de carona?</label>
-                <textarea id="punch-carpool-note" className="form-input" rows={2} maxLength={500}
-                  required value={commuteDraft.note} disabled={punching} aria-describedby="punch-carpool-help"
-                  onChange={(event) => setCommuteDraft({ key: commuteKey, note: event.target.value })} />
-                <p id="punch-carpool-help" className="punch-policy-note">Escreva “Sim” ou “Não”.</p>
-              </div>
+              <CarpoolChoice name="punch-carpool" legend="Trouxe alguém de carona?"
+                value={carpoolAnswer} disabled={punching}
+                onChange={(answer) => setCommuteDraft({ key: commuteKey, answer })} />
             )}
           </div>
         )}
@@ -383,7 +396,7 @@ export default function PunchPage() {
         <button
           className="btn-punch"
           onClick={() => handlePunch()}
-          disabled={isComplete || punching || cooldown || waitingForLunchReturn || !profile?.ativo || needsCarpoolNote || Boolean(lunchDraft && !lunchReason)}
+          disabled={isComplete || punching || cooldown || waitingForLunchReturn || !profile?.ativo || needsCarpoolAnswer || Boolean(lunchDraft && !lunchReason)}
         >
           {punching ? (
             <Spinner />
