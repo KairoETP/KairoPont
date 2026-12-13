@@ -1770,6 +1770,8 @@ select.form-input {
 .employee-record-filters { display: grid; gap: var(--space-3); margin-bottom: var(--space-4); }
 .employee-record-filters .filter-chips { align-items: center; }
 .employee-punch-edit-form { scroll-margin-top: calc(var(--header-height) + var(--space-4)); display: grid; gap: var(--space-3); margin: 0 0 var(--space-4); padding: var(--space-4); background: var(--bg-card); border: 1px solid var(--border-default); border-radius: var(--radius-md); }
+.employee-punch-edit-row > td { padding: var(--space-4); background: var(--bg-card-hover); }
+.employee-punch-inline-form { margin: 0; padding: 0; border: 0; background: transparent; }
 .employee-punch-edit-form h4 { color: var(--text-primary); font-size: var(--font-md); }
 .employee-punch-edit-form p { color: var(--text-muted); font-size: var(--font-xs); }
 .employee-punch-edit-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { fetchAllRows, fetchTimesheetReport, fetchTimesheetRows, supabase } from '../../lib/supabase';
 import { useToast } from '../../contexts/ToastContext';
@@ -31,6 +31,12 @@ const FILTERS = [
   { id: 'month', label: 'Mês' },
   { id: 'custom', label: 'Período personalizado' },
 ];
+const PUNCH_TIME_FIELDS = [
+  { id: 'entrada', label: 'Entrada' },
+  { id: 'saida_almoco', label: 'Saída para almoço' },
+  { id: 'retorno_almoco', label: 'Retorno do almoço' },
+  { id: 'saida', label: 'Saída' },
+];
 const PUNCH_EDIT_WINDOW_MS = 4 * 24 * 60 * 60 * 1000;
 
 function makeNewEmployeeForm() {
@@ -54,11 +60,6 @@ function punchFormValues(record = {}) {
     saida: timeInputValue(record.saida),
     saida_data: record.saida ? (record.saida_data || record.data) : '',
   };
-}
-
-function focusPunchForm(form) {
-  form?.scrollIntoView({ block: 'start', behavior: 'instant' });
-  form?.querySelector('input[name="entrada"]')?.focus({ preventScroll: true });
 }
 
 function getRange(filter, selectedDay, customStart, customEnd, referenceDate) {
@@ -142,7 +143,7 @@ export default function AdminEmployees() {
   const [punchToDelete, setPunchToDelete] = useState(null);
   const [deletingPunch, setDeletingPunch] = useState(false);
   const [punchEditForm, setPunchEditForm] = useState(() => punchFormValues());
-  const punchFormRef = useRef(null);
+  const [punchEditField, setPunchEditField] = useState('');
   const [savingPunch, setSavingPunch] = useState(false);
   const [documents, setDocuments] = useState([]);
   const [vacationPeriods, setVacationPeriods] = useState([]);
@@ -388,13 +389,10 @@ export default function AdminEmployees() {
   const hasValidRange = isValidDateRange(range.start, range.end);
   const editingRecord = records.find((record) => record.id === editingPunchId);
 
-  useEffect(() => {
-    if (editingPunchId) focusPunchForm(punchFormRef.current);
-  }, [editingPunchId]);
-
   const startHistoricalPunch = () => {
     setEditingPunchId(null);
     setCreatingPunch(true);
+    setPunchEditField('');
     setPunchCreateDate(range.start === range.end ? range.start : '');
     setPunchEditReason('');
     setPunchEditForm(punchFormValues());
@@ -402,11 +400,13 @@ export default function AdminEmployees() {
 
   const startPunchEdit = (record) => {
     if (editingPunchId === record.id) {
-      focusPunchForm(punchFormRef.current);
+      setEditingPunchId(null);
+      setPunchEditField('');
       return;
     }
     setCreatingPunch(false);
     setEditingPunchId(record.id);
+    setPunchEditField('');
     setPunchEditReason('');
     setPunchEditForm(punchFormValues(record));
   };
@@ -469,6 +469,7 @@ export default function AdminEmployees() {
       }
       setEditingPunchId(null);
       setCreatingPunch(false);
+      setPunchEditField('');
       setPunchEditReason('');
       toast.success(creatingPunch ? 'Registro histórico criado e auditado.' : historical ? 'Correção histórica salva com auditoria.' : 'Horários do registro atualizados.');
       setDetailAttempt((value) => value + 1);
@@ -854,10 +855,9 @@ export default function AdminEmployees() {
             {detailLoading ? <div className="flex flex-center" style={{ minHeight: '160px' }}><Spinner /></div> : (
               <>
                 {hasValidRange && <button className="btn btn-secondary btn-sm employee-add-historical" disabled={savingPunch} onClick={startHistoricalPunch}>Adicionar registro histórico</button>}
-                {(editingRecord || (creatingPunch && hasValidRange)) && <form key={editingPunchId ?? 'new'} ref={punchFormRef} className="employee-punch-edit-form" onSubmit={savePunchEdit}>
+                {creatingPunch && hasValidRange && <form className="employee-punch-edit-form" onSubmit={savePunchEdit}>
                   {(() => {
-                    const recordDate = creatingPunch ? punchCreateDate : editingRecord.data;
-                    const needsReason = creatingPunch || !canEditPunch(editingRecord);
+                    const recordDate = punchCreateDate;
                     const lunchFields = (
                       <div className="employee-punch-edit-fields">
                         <label className="form-group">Saída para almoço<input className="form-input" type="time" value={punchEditForm.saida_almoco} onChange={(event) => setPunchEditForm((current) => ({ ...current, saida_almoco: event.target.value }))} /></label>
@@ -865,8 +865,8 @@ export default function AdminEmployees() {
                       </div>
                     );
                     return <>
-                      <div><h4>{creatingPunch ? 'Novo registro histórico' : 'Corrigir horários do ponto'}</h4><p>{creatingPunch ? 'A inclusão ficará registrada na auditoria.' : needsReason ? 'Após 96h: justificativa obrigatória e correção auditada.' : 'Correção disponível por 96h após a criação.'}</p></div>
-                      {creatingPunch && <label className="form-group historical-record-date">Data do registro<input className="form-input" required type="date" value={punchCreateDate} onChange={(event) => { setPunchCreateDate(event.target.value); setPunchEditForm((current) => ({ ...current, saida_data: current.saida ? event.target.value : '' })); }} /></label>}
+                      <div><h4>Novo registro histórico</h4><p>A inclusão ficará registrada na auditoria.</p></div>
+                      <label className="form-group historical-record-date">Data do registro<input className="form-input" required type="date" value={punchCreateDate} onChange={(event) => { setPunchCreateDate(event.target.value); setPunchEditForm((current) => ({ ...current, saida_data: current.saida ? event.target.value : '' })); }} /></label>
                       <div className="employee-punch-edit-fields">
                         <label className="form-group">Entrada<input className="form-input" name="entrada" required type="time" value={punchEditForm.entrada} onChange={(event) => setPunchEditForm((current) => ({ ...current, entrada: event.target.value }))} /></label>
                         <label className="form-group">Saída<input className="form-input" type="time" value={punchEditForm.saida} onChange={(event) => {
@@ -882,7 +882,7 @@ export default function AdminEmployees() {
                         </details>
                       )}
                       <label className="form-group historical-record-reason">Observação do administrador<textarea className="form-input" required minLength={10} rows={3} value={punchEditReason} onChange={(event) => setPunchEditReason(event.target.value)} placeholder="Registre o motivo e o contexto desta alteração." /></label>
-                      <div className="employee-punch-edit-actions"><button type="button" className="btn btn-secondary btn-sm" onClick={() => { setEditingPunchId(null); setCreatingPunch(false); }} disabled={savingPunch}>Cancelar</button><button className="btn btn-primary btn-sm" disabled={savingPunch || punchEditReason.trim().length < 10}>{savingPunch ? 'Salvando…' : creatingPunch ? 'Criar registro' : 'Salvar horários'}</button></div>
+                      <div className="employee-punch-edit-actions"><button type="button" className="btn btn-secondary btn-sm" onClick={() => { setEditingPunchId(null); setCreatingPunch(false); }} disabled={savingPunch}>Cancelar</button><button className="btn btn-primary btn-sm" disabled={savingPunch || punchEditReason.trim().length < 10}>{savingPunch ? 'Salvando…' : 'Criar registro'}</button></div>
                     </>;
                   })()}
                 </form>}
@@ -898,7 +898,9 @@ export default function AdminEmployees() {
                         const pj = recordIsPj(record);
                         const shift = shiftFor(record);
                         const comparison = comparisonFor(record);
-                        return <tr key={record.id}>
+                        const isEditing = editingPunchId === record.id;
+                        return <Fragment key={record.id}>
+                        <tr>
                           <td>{formatDate(record.data)}{isHolidayRecord(record) && <div className="employee-punch-locked">Feriado</div>}</td>
                           {mixedContracts && <td>{contractFor(record).toUpperCase()}</td>}
                           {hasCltRecords && <td>{pj ? '—' : getShiftLabel(shift)}</td>}
@@ -913,10 +915,26 @@ export default function AdminEmployees() {
                           {hasCltRecords && <><td>{comparison.expected}</td><td>{comparison.balance}</td></>}
                           <td><Badge variant={record.saida ? 'success' : 'warning'}>{record.saida ? 'Completo' : 'Incompleto'}</Badge></td>
                           <td><div className="employee-punch-actions">
-                            <button className="btn btn-secondary btn-sm" onClick={() => startPunchEdit(record)} disabled={savingPunch}>Corrigir horários</button>
+                            <button className="btn btn-secondary btn-sm" onClick={() => startPunchEdit(record)} disabled={savingPunch || isEditing}>Corrigir horários</button>
                             <button className="btn btn-danger btn-sm" onClick={() => setPunchToDelete(record)}>Excluir</button>
                           </div></td>
-                        </tr>;
+                        </tr>
+                        {isEditing && <tr className="employee-punch-edit-row"><td colSpan={7 + Number(mixedContracts) + (hasCltRecords ? 3 : 0)}>
+                          <form className="employee-punch-edit-form employee-punch-inline-form" onSubmit={savePunchEdit}>
+                            <div><h4>Corrigir horários de {formatDate(`${record.data}T12:00:00`)}</h4><p>{!canEditPunch(record) ? 'Após 96h: justificativa obrigatória e correção auditada.' : 'Correção disponível por 96h após a criação.'}</p></div>
+                            <div className="employee-punch-edit-fields">
+                              <label className="form-group">Horário que deseja alterar<select className="form-input" required value={punchEditField} onChange={(event) => {
+                                setPunchEditField(event.target.value);
+                                setPunchEditForm(punchFormValues(record));
+                              }}><option value="">Escolha um horário</option>{PUNCH_TIME_FIELDS.map((field) => <option key={field.id} value={field.id}>{field.label}</option>)}</select></label>
+                              {punchEditField && <label className="form-group">{PUNCH_TIME_FIELDS.find((field) => field.id === punchEditField)?.label}<input className="form-input" required={punchEditField === 'entrada'} type="time" value={punchEditForm[punchEditField]} onChange={(event) => setPunchEditForm((current) => ({ ...current, [punchEditField]: event.target.value }))} /></label>}
+                              {punchEditField === 'saida' && punchEditForm.saida && <label className="form-group">Data da saída<input className="form-input" required type="date" min={record.data} max={addIsoDays(record.data, 1)} value={punchEditForm.saida_data} onChange={(event) => setPunchEditForm((current) => ({ ...current, saida_data: event.target.value }))} /></label>}
+                            </div>
+                            <label className="form-group historical-record-reason">Observação do administrador<textarea className="form-input" required minLength={10} rows={3} value={punchEditReason} onChange={(event) => setPunchEditReason(event.target.value)} placeholder="Registre o motivo e o contexto desta alteração." /></label>
+                            <div className="employee-punch-edit-actions"><button type="button" className="btn btn-secondary btn-sm" onClick={() => { setEditingPunchId(null); setPunchEditField(''); }} disabled={savingPunch}>Cancelar</button><button className="btn btn-primary btn-sm" disabled={savingPunch || !punchEditField || punchEditReason.trim().length < 10}>{savingPunch ? 'Salvando…' : 'Salvar horário'}</button></div>
+                          </form>
+                        </td></tr>}
+                        </Fragment>;
                       })}</tbody>
                     </table>
                   </div>
