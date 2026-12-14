@@ -1990,9 +1990,8 @@ select.form-input {
 .support-confirmation-protocol { font-weight: 700; font-size: var(--font-lg); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 @media (max-width: 760px) {
-  .marketing-page { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
-  .marketing-mobile-cta { display: flex; position: fixed; z-index: 30; inset: auto 0 0; justify-content: center; padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom)); background: var(--bg-primary); border-top: 1px solid var(--border-default); }
-  .marketing-mobile-cta .btn { width: 100%; min-height: 48px; max-width: 460px; }
+  .marketing-page { padding-bottom: 0; }
+  .marketing-mobile-cta { display: none; }
   .marketing-contact { width: calc(100% - 2rem); }
   .marketing-header, .marketing-hero, .marketing-access, .marketing-footer { width: min(100% - 2rem, 1160px); }
   .marketing-header { min-height: 68px; }
@@ -2008,6 +2007,31 @@ select.form-input {
   .marketing-feature h3 { margin-top: var(--space-3); }
   .marketing-access { align-items: flex-start; flex-direction: column; gap: var(--space-6); }
   .marketing-footer { align-items: flex-start; flex-direction: column; justify-content: center; padding-block: var(--space-5); }
+
+  .employee-timesheet-container { overflow: visible; border: 0; }
+  .employee-records-section .employee-timesheet-table { display: block; width: 100%; min-width: 0; border-collapse: separate; }
+  .employee-timesheet-table thead { display: none; }
+  .employee-timesheet-table tbody { display: grid; gap: var(--space-3); }
+  .employee-timesheet-table tbody tr.employee-timesheet-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); min-width: 0; padding: var(--space-3); border: 1px solid var(--border-default); border-radius: var(--radius-md); background: var(--bg-card); }
+  .employee-timesheet-table tbody tr.employee-timesheet-row.is-editing { border-color: var(--kairo-green-500); box-shadow: 0 0 0 1px var(--kairo-green-500); }
+  .employee-timesheet-table tbody tr.employee-timesheet-row td { display: grid; align-content: start; gap: var(--space-1); min-width: 0; padding: 0; border: 0; color: var(--text-secondary); overflow-wrap: anywhere; }
+  .employee-timesheet-table tbody tr.employee-timesheet-row td::before { content: attr(data-label); color: var(--text-muted); font-size: var(--font-xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+  .employee-timesheet-table tbody tr.employee-timesheet-row td[data-label="Data"],
+  .employee-timesheet-table tbody tr.employee-timesheet-row td[data-label="Ações"] { grid-column: 1 / -1; }
+  .employee-timesheet-table .punch-location { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  .employee-timesheet-table tbody tr.employee-timesheet-row td[data-label="Data"] { color: var(--text-primary); font-weight: 700; }
+  .employee-timesheet-table tbody tr.employee-timesheet-row td[data-label="Horas computadas"] strong { color: var(--text-primary); }
+  .employee-timesheet-table tbody tr.employee-timesheet-row .employee-punch-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+  .employee-timesheet-table tbody tr.employee-timesheet-row .employee-punch-actions .btn { min-width: 0; min-height: 44px; padding-inline: var(--space-2); white-space: normal; }
+  .employee-punch-edit-form { gap: var(--space-4); padding: var(--space-4); border-color: var(--kairo-green-500); }
+  .employee-punch-edit-form h4 { line-height: 1.25; overflow-wrap: anywhere; }
+  .employee-punch-edit-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: var(--space-3); }
+  .employee-punch-edit-fields .form-group { min-width: 0; }
+  .employee-punch-edit-fields .form-input { width: 100%; min-width: 0; }
+  .employee-punch-lunch-editor { padding: var(--space-3); border: 1px solid var(--border-default); border-radius: var(--radius-sm); }
+  .employee-punch-lunch-editor summary { min-height: 2.75rem; display: flex; align-items: center; }
+  .employee-punch-edit-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+  .employee-punch-edit-actions .btn { min-width: 0; min-height: 44px; padding-inline: var(--space-2); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .marketing-actions .btn, .marketing-header .btn { transition: transform var(--transition-fast), background-color var(--transition-fast); }
@@ -2503,6 +2527,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .punch-clock strong { font-size: clamp(1.5rem, 6vw, 2.2rem); }
   .punch-action-panel { padding: 0 0 0.5rem; }
   .punch-record-card { padding: 1rem; }
+}
+
+@media (max-width: 760px) {
+  .employee-records-section .employee-timesheet-table { width: 100%; min-width: 0; }
 }
 
 @media (max-width: 480px) {
