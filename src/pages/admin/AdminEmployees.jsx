@@ -887,8 +887,8 @@ export default function AdminEmployees() {
                   })()}
                 </form>}
                 {records.length ? (
-                  <div className="table-container">
-                    <table className="table">
+                  <div className="table-container employee-timesheet-container">
+                    <table className="table employee-timesheet-table">
                       <thead><tr>
                         <th>Data</th>{mixedContracts && <th>Vínculo</th>}{hasCltRecords && <th>Horário do dia</th>}
                         <th>Entrada</th><th>Intervalo de almoço</th><th>Saída</th><th>Horas computadas</th>
@@ -900,21 +900,21 @@ export default function AdminEmployees() {
                         const comparison = comparisonFor(record);
                         const isEditing = editingPunchId === record.id;
                         return <Fragment key={record.id}>
-                        <tr>
-                          <td>{formatDate(record.data)}{isHolidayRecord(record) && <div className="employee-punch-locked">Feriado</div>}</td>
-                          {mixedContracts && <td>{contractFor(record).toUpperCase()}</td>}
-                          {hasCltRecords && <td>{pj ? '—' : getShiftLabel(shift)}</td>}
-                          <td>
+                        <tr className={`employee-timesheet-row${isEditing ? ' is-editing' : ''}`}>
+                          <td data-label="Data">{formatDate(record.data)}{isHolidayRecord(record) && <div className="employee-punch-locked">Feriado</div>}</td>
+                          {mixedContracts && <td data-label="Vínculo">{contractFor(record).toUpperCase()}</td>}
+                          {hasCltRecords && <td data-label="Horário do dia">{pj ? '—' : getShiftLabel(shift)}</td>}
+                          <td data-label="Entrada">
                             {formatTime(record.entrada)}
                             <PunchCommute record={record} />
                             <PunchLocation location={record.entrada_localizacao} punched={Boolean(record.entrada)} label="entrada" />
                           </td>
-                          <td>{lunchFor(record)}</td>
-                          <td>{formatTime(record.saida)}{record.saida_data && record.saida_data !== record.data ? ` (${formatDate(record.saida_data)})` : ''}<PunchLocation location={record.saida_localizacao} punched={Boolean(record.saida)} label="saída" /></td>
-                          <td><strong>{employeeDailyTotal(record)}</strong></td>
-                          {hasCltRecords && <><td>{comparison.expected}</td><td>{comparison.balance}</td></>}
-                          <td><Badge variant={record.saida ? 'success' : 'warning'}>{record.saida ? 'Completo' : 'Incompleto'}</Badge></td>
-                          <td><div className="employee-punch-actions">
+                          <td data-label="Intervalo de almoço">{lunchFor(record)}</td>
+                          <td data-label="Saída">{formatTime(record.saida)}{record.saida_data && record.saida_data !== record.data ? ` (${formatDate(record.saida_data)})` : ''}<PunchLocation location={record.saida_localizacao} punched={Boolean(record.saida)} label="saída" /></td>
+                          <td data-label="Horas computadas"><strong>{employeeDailyTotal(record)}</strong></td>
+                          {hasCltRecords && <><td data-label="Previsto">{comparison.expected}</td><td data-label="Saldo">{comparison.balance}</td></>}
+                          <td data-label="Status"><Badge variant={record.saida ? 'success' : 'warning'}>{record.saida ? 'Completo' : 'Incompleto'}</Badge></td>
+                          <td data-label="Ações"><div className="employee-punch-actions">
                             <button className="btn btn-secondary btn-sm" onClick={() => startPunchEdit(record)} disabled={savingPunch || isEditing}>Corrigir horários</button>
                             <button className="btn btn-danger btn-sm" onClick={() => setPunchToDelete(record)}>Excluir</button>
                           </div></td>
